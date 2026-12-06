@@ -40,6 +40,21 @@ Para validacao rapida depois de compilar:
 dotnet test PersonalHub.sln --no-restore --no-build
 ```
 
+## Ciclo de issues e pull requests
+
+1. Mantenha a issue aberta durante a implementacao e a homologacao em `hml`.
+2. Feche a issue somente depois de validar seus criterios de aceite e integrar a entrega final em `main`.
+3. No PR de promocao para `main`, use um termo de fechamento, como `Closes #123`, `Fixes #123` ou `Resolves #123`. O GitHub fecha a issue quando esse PR e mesclado na branch padrao.
+4. Em PRs intermediarios destinados somente a `hml`, apenas referencie a issue; nao use termos de fechamento.
+5. Depois do merge em `main`, confirme que a issue foi fechada. Se o fechamento automatico nao ocorrer, feche-a manualmente com um comentario que referencie o PR e a validacao.
+6. Se apenas parte dos criterios foi entregue, mantenha a issue aberta ou separe o trabalho restante em outra issue.
+
+Marcar um item como concluido em `docs/backlog.md` nao altera o estado da issue no GitHub.
+
+## Worktrees
+
+Crie todas as worktrees deste projeto sob `C:\dev\worktrees`, em uma subpasta apropriada para o projeto e a tarefa, por exemplo `C:\dev\worktrees\personal-hub-<tarefa>`. Nao crie worktrees novas em outras localizacoes.
+
 ## Rodar a aplicacao MVC
 
 ```powershell

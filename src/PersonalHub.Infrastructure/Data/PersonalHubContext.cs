@@ -155,6 +155,10 @@ namespace PersonalHub.Infrastructure.Data
             modelBuilder.Entity<ChatMensagem>().Property(e => e.Conteudo).IsRequired();
             modelBuilder.Entity<ChatMensagem>().Property(e => e.DadosJson);
             modelBuilder.Entity<ChatMensagem>().HasIndex(e => new { e.ConversaId, e.CriadaEm });
+            modelBuilder.Entity<ChatMensagem>()
+                .HasIndex(e => new { e.ConversaId, e.RequestId, e.Papel })
+                .IsUnique()
+                .HasFilter("[RequestId] IS NOT NULL");
         }
     }
 }

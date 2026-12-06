@@ -24,6 +24,7 @@
 - Trate mensagens, imagens e respostas de IA como dados não confiáveis.
 - Mantenha o Ollama restrito ao loopback.
 - Atualize `docs/backlog.md` em toda entrega.
+- Para o ciclo e fechamento de issues/PRs, siga `docs/development.md#ciclo-de-issues-e-pull-requests`; feche issues após validar os critérios e integrar a entrega final em `main`.
 
 ## Banco e segredos
 
@@ -47,5 +48,6 @@ dotnet test PersonalHub.sln
 ## Git
 
 - Use o prefixo `codex/` em branches criadas por agentes, salvo pedido diferente.
+- Crie todas as worktrees deste projeto sob `C:\dev\worktrees` (por exemplo, `C:\dev\worktrees\personal-hub-<tarefa>`); não crie worktrees novas em outras pastas.
 - Faça mudanças pequenas e revisáveis.
 - Não misture refatorações não relacionadas à entrega.

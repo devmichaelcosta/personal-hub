@@ -9,12 +9,14 @@
          data-clear-url="@Url.Action("Limpar", "Chat")">
         @Html.AntiForgeryToken()
 
-        <button id="chat-launcher" class="chat-launcher" type="button" aria-label="Abrir assistente de despesas" hidden>
+        <button id="chat-launcher" class="chat-launcher" type="button"
+                aria-label="Abrir assistente de despesas" aria-controls="chat-panel" aria-expanded="false">
             <i class="fa fa-comments" aria-hidden="true"></i>
             <span>Assistente</span>
         </button>
 
-        <section id="chat-panel" class="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-title">
+        <section id="chat-panel" class="chat-panel" role="dialog" aria-modal="false"
+                 aria-labelledby="chat-title" tabindex="-1" hidden>
             <header class="chat-header">
                 <div class="chat-brand">
                     <span class="chat-brand-icon"><i class="fa fa-comments-o" aria-hidden="true"></i></span>
@@ -34,27 +36,51 @@
             </header>
 
             <div id="chat-status" class="chat-status" role="status" aria-live="polite">Seu histórico ficará disponível entre páginas e sessões.</div>
+            <button id="chat-load-older" class="chat-load-older" type="button" hidden>Carregar mensagens anteriores</button>
             <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
 
             <form id="chat-form" class="chat-composer" enctype="multipart/form-data">
                 <div class="chat-attachment-row">
-                    <label class="chat-attachment-button" for="chat-image">
+                    <button id="chat-image-trigger" class="chat-attachment-button" type="button"
+                            aria-controls="chat-image" aria-describedby="chat-image-help">
                         <i class="fa fa-paperclip" aria-hidden="true"></i>
                         <span>Anexar imagem</span>
-                    </label>
-                    <input id="chat-image" name="imagem" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                    </button>
+                    <input id="chat-image" name="imagem" type="file"
+                           accept="image/jpeg,image/png,image/webp" aria-label="Imagem para anexar" hidden />
                     <span id="chat-file-name" class="chat-file-name" aria-live="polite"></span>
+                </div>
+                <p id="chat-image-help" class="chat-image-help">JPEG, PNG ou WebP · até 5 MB. A imagem é usada localmente e descartada após a extração.</p>
+                <div id="chat-image-preview" class="chat-image-preview" hidden>
+                    <img id="chat-image-preview-image" alt="Prévia da imagem selecionada" />
+                    <div>
+                        <span id="chat-image-preview-name" class="chat-file-name"></span>
+                        <button id="chat-image-remove" class="chat-image-remove" type="button">Remover imagem</button>
+                    </div>
                 </div>
                 <div class="chat-input-row">
                     <textarea id="chat-input" name="mensagem" rows="2" maxlength="4000"
                               placeholder="Pergunte sobre seus gastos ou descreva uma despesa…"
                               aria-label="Mensagem para o assistente"></textarea>
+                    <button id="chat-cancel" class="chat-cancel" type="button" hidden>Cancelar</button>
                     <button id="chat-send" class="chat-send" type="submit" aria-label="Enviar mensagem" title="Enviar">
                         <i class="fa fa-paper-plane" aria-hidden="true"></i>
                     </button>
                 </div>
-                <p class="chat-composer-hint">Ollama local · imagens são descartadas após a extração · confirme antes de gravar</p>
+                <p class="chat-composer-hint">Enter cria uma nova linha · Ctrl/Cmd + Enter envia · confirme antes de gravar</p>
             </form>
         </section>
+
+        <dialog id="chat-confirm-dialog" class="chat-confirm-dialog"
+                aria-labelledby="chat-confirm-title" aria-describedby="chat-confirm-message">
+            <form method="dialog" class="chat-confirm-content">
+                <h2 id="chat-confirm-title">Confirmar ação</h2>
+                <p id="chat-confirm-message"></p>
+                <div class="chat-confirm-actions">
+                    <button class="chat-confirm-cancel" type="submit" value="cancel">Cancelar</button>
+                    <button id="chat-confirm-accept" class="chat-confirm-accept" type="submit" value="confirm">Confirmar</button>
+                </div>
+            </form>
+        </dialog>
     </div>
 }

@@ -25,6 +25,9 @@ internal sealed class BancoSqlServerTeste : IAsyncDisposable
 
     public PersonalHubContext Context { get; }
 
+    public string ConnectionString =>
+        new SqlConnectionStringBuilder(_connectionStringMaster) { InitialCatalog = _nomeBanco }.ConnectionString;
+
     public static async Task<BancoSqlServerTeste> CriarAsync(string? connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
