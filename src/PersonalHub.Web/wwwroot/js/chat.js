@@ -496,6 +496,15 @@
     function renderizarMensagem(mensagem, permitirRepeticao = false, inserirNoInicio = false) {
         const artigo = criarElemento("article", `chat-message ${mensagem.papel === "user" ? "chat-message-user" : "chat-message-assistant"}`);
         artigo.dataset.messageId = String(mensagem.id);
+        if (mensagem.requestId) {
+            artigo.dataset.requestId = String(mensagem.requestId);
+            if (mensagem.papel === "user" &&
+                mensagem.requestId === state.requestId &&
+                state.pendingUserMessage?.classList.contains("is-pending")) {
+                artigo.classList.add("is-pending");
+                state.pendingUserMessage = artigo;
+            }
+        }
         artigo.append(criarElemento("div", "chat-bubble", mensagem.conteudo));
         if (mensagem.consulta) renderizarTabelaConsulta(artigo, mensagem.consulta);
         if (mensagem.rascunhos?.length) {
@@ -576,16 +585,65 @@
             const mensagensCarregadas = result.mensagens ?? [];
 
             if (reiniciar || !paginacaoAntiga) {
+                const mensagemPendente = state.pendingUserMessage;
+                const preservarEnvioIncerto = Boolean(mensagemPendente?.classList.contains("is-pending"));
+                const requestIdPendente = mensagemPendente?.dataset.requestId;
+                const erroTransiente = preservarEnvioIncerto
+                    ? messages.querySelector(".chat-transient-error")
+                    : null;
                 messages.replaceChildren();
-                if (!mensagensCarregadas.length) {
+                if (!mensagensCarregadas.length && !preservarEnvioIncerto) {
                     adicionarMensagemAssistente("Olá! Posso consultar seus gastos, comparar períodos ou preparar um lançamento. Você poderá revisar os dados antes de gravar.");
                     mostrarSugestoes();
                 } else {
-                    mensagensCarregadas.forEach(mensagem => renderizarMensagem(mensagem));
+                    mensagensCarregadas.forEach(mensagem =>
+                        renderizarMensagem(
+                            mensagem,
+                            mensagem.papel === "assistant" &&
+                                mensagem.tipo === "erro" &&
+                                mensagem.requestId === state.requestId));
+                }
+
+                if (preservarEnvioIncerto && mensagemPendente) {
+                    const mensagemPersistida = Array.from(messages.querySelectorAll(".chat-message-user"))
+                        .find(mensagem => mensagem.dataset.requestId === requestIdPendente);
+                    const respostaPersistida = mensagensCarregadas.find(mensagem =>
+                        mensagem.papel === "assistant" && mensagem.requestId === requestIdPendente);
+
+                    if (mensagemPersistida) {
+                        state.pendingUserMessage = mensagemPersistida;
+                        if (respostaPersistida) {
+                            mensagemPersistida.classList.remove("is-pending");
+                            if (respostaPersistida.tipo !== "erro") {
+                                const formularioAindaContemPedido = state.requestSignature ===
+                                    assinaturaDaSolicitacao(input.value.trim(), imageInput.files?.[0]);
+                                if (formularioAindaContemPedido) {
+                                    input.value = "";
+                                    limparAnexo();
+                                }
+                                state.pendingUserMessage = null;
+                                state.requestId = null;
+                                state.requestSignature = null;
+                            }
+                        } else {
+                            mensagemPersistida.classList.add("is-pending");
+                            if (erroTransiente) messages.append(erroTransiente);
+                        }
+                    } else {
+                        state.pendingUserMessage = mensagemPendente;
+                        messages.append(mensagemPendente);
+                        if (erroTransiente) messages.append(erroTransiente);
+                    }
                 }
                 state.idMaisAntigo = mensagensCarregadas[0]?.id ?? null;
             } else {
-                [...mensagensCarregadas].reverse().forEach(mensagem => renderizarMensagem(mensagem, false, true));
+                [...mensagensCarregadas].reverse().forEach(mensagem =>
+                    renderizarMensagem(
+                        mensagem,
+                        mensagem.papel === "assistant" &&
+                            mensagem.tipo === "erro" &&
+                            mensagem.requestId === state.requestId,
+                        true));
                 if (mensagensCarregadas.length)
                     state.idMaisAntigo = mensagensCarregadas[0].id;
                 messages.scrollTop = messages.scrollHeight - alturaAnterior + rolagemAnterior;

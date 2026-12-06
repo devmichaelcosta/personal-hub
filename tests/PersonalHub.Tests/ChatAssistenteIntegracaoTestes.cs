@@ -344,6 +344,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         Usuario outro = await banco.CriarUsuarioAsync("historico-paginado-outro");
         ChatConversa conversa = new(usuario.Id, DateTime.Now);
         banco.Context.ChatConversas.Add(conversa);
+        Guid requestId = Guid.NewGuid();
         for (int indice = 1; indice <= 60; indice++)
         {
             conversa.Mensagens.Add(new ChatMensagem(
@@ -351,7 +352,8 @@ public sealed class ChatAssistenteIntegracaoTestes
                 "user",
                 "texto",
                 $"Mensagem {indice}",
-                DateTime.Today.AddMinutes(indice)));
+                DateTime.Today.AddMinutes(indice),
+                requestId: indice == 60 ? requestId : null));
         }
         await banco.Context.SaveChangesAsync(TestCancellationToken);
         ChatAssistenteService service = CriarChatAssistenteService(
@@ -369,6 +371,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         Assert.True(recentes.TemMaisAntigas);
         Assert.Equal("Mensagem 11", recentes.Mensagens[0].Conteudo);
         Assert.Equal("Mensagem 60", recentes.Mensagens[^1].Conteudo);
+        Assert.Equal(requestId, recentes.Mensagens[^1].RequestId);
         Assert.Equal(10, antigas.Mensagens.Count);
         Assert.False(antigas.TemMaisAntigas);
         Assert.Equal("Mensagem 1", antigas.Mensagens[0].Conteudo);

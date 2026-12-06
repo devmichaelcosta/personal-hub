@@ -1189,7 +1189,16 @@ public sealed class ChatAssistenteService
         List<ChatEdicaoRascunho>? edicoes = mensagem.Tipo == "edicao" && mensagem.DadosJson != null
             ? JsonSerializer.Deserialize<List<ChatEdicaoRascunho>>(mensagem.DadosJson, JsonOptions)
             : null;
-        return new ChatMensagemDto(mensagem.Id, mensagem.Papel, mensagem.Tipo, mensagem.Conteudo, mensagem.CriadaEm, rascunhos, consulta, edicoes);
+        return new ChatMensagemDto(
+            mensagem.Id,
+            mensagem.Papel,
+            mensagem.Tipo,
+            mensagem.Conteudo,
+            mensagem.CriadaEm,
+            rascunhos,
+            consulta,
+            edicoes,
+            mensagem.RequestId);
     }
 
     private static string ObterRespostaConversacional(ChatInterpretacao interpretacao)
