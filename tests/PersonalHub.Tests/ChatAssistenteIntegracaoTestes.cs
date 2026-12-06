@@ -172,6 +172,101 @@ public sealed class ChatAssistenteIntegracaoTestes
         Assert.Equal(35m, consulta.ValorTotal);
     }
 
+    [ChatIntegrationTheory]
+    [InlineData("desconhecida", "nenhum", "situação")]
+    [InlineData("todas", "conta", "agrupamento")]
+    public async Task ConsultaComFiltroDesconhecido_PedeEsclarecimentoAntesDeMaterializarOcorrencias(
+        string situacao,
+        string agruparPor,
+        string filtroInvalido)
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync($"filtro-invalido-{situacao}-{agruparPor}");
+        DateTime inicioMesAtual = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        CadastroDespesaViewModel cadastro = new()
+        {
+            Titulo = "Recorrência para validação",
+            Descritivo = string.Empty,
+            QtdParcelas = 1,
+            ValorParcela = 25m,
+            Vencimento = inicioMesAtual.AddMonths(-1),
+            UsuariosEnvolvidos = new List<string> { usuario.Id },
+            Tipo = TipoCadastroDespesa.RecorrenteMensal
+        };
+        banco.Context.Despesas.Add(Despesa.CriarRecorrente(cadastro));
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+
+        DateOnly inicioProximoMes = DateOnly.FromDateTime(inicioMesAtual.AddMonths(1));
+        DateOnly fimProximoMes = new(
+            inicioProximoMes.Year,
+            inicioProximoMes.Month,
+            DateTime.DaysInMonth(inicioProximoMes.Year, inicioProximoMes.Month));
+        ChatInterpretacao interpretacao = new()
+        {
+            Acao = "consulta",
+            Consulta = new ChatConsultaIntent
+            {
+                Inicio = inicioProximoMes,
+                Fim = fimProximoMes,
+                Situacao = situacao,
+                AgruparPor = agruparPor
+            }
+        };
+        ChatAssistenteService service = new(banco.Context, new OllamaFake(interpretacao));
+
+        ChatRespostaDto resposta = await service.EnviarAsync(
+            usuario.Id,
+            "Use os filtros enviados para a consulta.",
+            null,
+            null,
+            TestCancellationToken);
+
+        Assert.True(resposta.Sucesso);
+        Assert.Equal("texto", resposta.Resposta!.Tipo);
+        Assert.Contains(filtroInvalido, resposta.Resposta.Conteudo, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await banco.Context.OcorrenciasDespesasRecorrentes.ToListAsync(TestCancellationToken));
+    }
+
+    [ChatIntegrationFact]
+    public async Task CarregarHistorico_PaginaMensagensRecentesEPermiteBuscarAntigasApenasDaPropriaConversa()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync("historico-paginado");
+        Usuario outro = await banco.CriarUsuarioAsync("historico-paginado-outro");
+        ChatConversa conversa = new(usuario.Id, DateTime.Now);
+        banco.Context.ChatConversas.Add(conversa);
+        for (int indice = 1; indice <= 60; indice++)
+        {
+            conversa.Mensagens.Add(new ChatMensagem(
+                conversa.Id,
+                "user",
+                "texto",
+                $"Mensagem {indice}",
+                DateTime.Today.AddMinutes(indice)));
+        }
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+        ChatAssistenteService service = new(
+            banco.Context,
+            new OllamaFake(new HttpRequestException("O histórico não deve chamar o Ollama.")));
+
+        ChatCarregamentoDto recentes = await service.CarregarAsync(usuario.Id, null, TestCancellationToken);
+        ChatCarregamentoDto antigas = await service.CarregarAsync(
+            usuario.Id,
+            recentes.Mensagens[0].Id,
+            TestCancellationToken);
+        ChatCarregamentoDto historicoAlheio = await service.CarregarAsync(outro.Id, null, TestCancellationToken);
+
+        Assert.Equal(50, recentes.Mensagens.Count);
+        Assert.True(recentes.TemMaisAntigas);
+        Assert.Equal("Mensagem 11", recentes.Mensagens[0].Conteudo);
+        Assert.Equal("Mensagem 60", recentes.Mensagens[^1].Conteudo);
+        Assert.Equal(10, antigas.Mensagens.Count);
+        Assert.False(antigas.TemMaisAntigas);
+        Assert.Equal("Mensagem 1", antigas.Mensagens[0].Conteudo);
+        Assert.Equal("Mensagem 10", antigas.Mensagens[^1].Conteudo);
+        Assert.Empty(historicoAlheio.Mensagens);
+    }
+
     [ChatIntegrationFact]
     public async Task ConsultaAgrupaPorTagEComparaOsTotaisDosPeriodos()
     {
@@ -219,6 +314,100 @@ public sealed class ChatAssistenteIntegracaoTestes
         ChatPayloadComparacao comparacao = Assert.IsType<ChatPayloadComparacao>(consulta.Comparacao);
         Assert.Equal(30m, comparacao.TotalComparado);
         Assert.Equal(20m, comparacao.Diferenca);
+    }
+
+    [ChatIntegrationFact]
+    public async Task RepetirEnvioComMesmoIdentificador_RetornaRespostaExistenteSemDuplicarMensagens()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync("envio-idempotente");
+        ChatAssistenteService service = new(
+            banco.Context,
+            new OllamaFake(new ChatInterpretacao { Acao = "conversa", Mensagem = "Resposta idempotente." }));
+        Guid requestId = Guid.NewGuid();
+
+        ChatRespostaDto primeira = await service.EnviarAsync(
+            usuario.Id,
+            "Responda uma vez.",
+            null,
+            null,
+            requestId,
+            TestCancellationToken);
+        ChatRespostaDto repetida = await service.EnviarAsync(
+            usuario.Id,
+            "Responda uma vez.",
+            null,
+            null,
+            requestId,
+            TestCancellationToken);
+
+        Assert.True(primeira.Sucesso);
+        Assert.True(repetida.Sucesso);
+        Assert.Equal(primeira.Resposta!.Id, repetida.Resposta!.Id);
+        Assert.Equal(2, await banco.Context.ChatMensagens.CountAsync(TestCancellationToken));
+    }
+
+    [ChatIntegrationFact]
+    public async Task RepetirEnvioDepoisDeFalhaDoOllama_ReprocessaSemDuplicarMensagemDoUsuario()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync("envio-recuperavel");
+        Guid requestId = Guid.NewGuid();
+        ChatAssistenteService indisponivel = new(
+            banco.Context,
+            new OllamaFake(new HttpRequestException("Ollama indisponível.")));
+        ChatRespostaDto falha = await indisponivel.EnviarAsync(
+            usuario.Id,
+            "Tente novamente quando o Ollama voltar.",
+            null,
+            null,
+            requestId,
+            TestCancellationToken);
+        ChatAssistenteService disponivel = new(
+            banco.Context,
+            new OllamaFake(new ChatInterpretacao { Acao = "conversa", Mensagem = "Pedido processado." }));
+
+        ChatRespostaDto resposta = await disponivel.EnviarAsync(
+            usuario.Id,
+            "Tente novamente quando o Ollama voltar.",
+            null,
+            null,
+            requestId,
+            TestCancellationToken);
+
+        Assert.Equal("erro", falha.Resposta!.Tipo);
+        Assert.True(resposta.Sucesso);
+        Assert.Equal("Pedido processado.", resposta.Resposta!.Conteudo);
+        Assert.Equal(1, await banco.Context.ChatMensagens.CountAsync(item =>
+            item.Papel == "user" && item.RequestId == requestId,
+            TestCancellationToken));
+        Assert.Equal(1, await banco.Context.ChatMensagens.CountAsync(item =>
+            item.Papel == "assistant" && item.RequestId == requestId,
+            TestCancellationToken));
+    }
+
+    [ChatIntegrationFact]
+    public async Task CancelarInterpretacao_RolaDeVoltaMensagemParcialEPermiteTentarNovamente()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync("envio-cancelado");
+        OllamaBloqueante ollama = new();
+        ChatAssistenteService service = new(banco.Context, ollama);
+        Guid requestId = Guid.NewGuid();
+        using CancellationTokenSource cancellation = new();
+
+        Task<ChatRespostaDto> envio = service.EnviarAsync(
+            usuario.Id,
+            "Mensagem cancelada.",
+            null,
+            null,
+            requestId,
+            cancellation.Token);
+        await ollama.Iniciou.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => envio);
+        Assert.Empty(await banco.Context.ChatMensagens.ToListAsync(TestCancellationToken));
     }
 
     [ChatIntegrationFact]
@@ -423,6 +612,25 @@ public sealed class ChatAssistenteIntegracaoTestes
         }
     }
 
+    private sealed class OllamaBloqueante : IChatOllamaClient
+    {
+        public TaskCompletionSource Iniciou { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<ChatInterpretacao> InterpretarAsync(
+            string mensagem,
+            IReadOnlyList<ChatTurn> historico,
+            IReadOnlyList<string> tagsDisponiveis,
+            IReadOnlyList<string> usuariosDisponiveis,
+            byte[]? imagem,
+            string? mimeType,
+            CancellationToken cancellationToken)
+        {
+            Iniciou.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("A chamada deveria ter sido cancelada.");
+        }
+    }
+
     private sealed class BancoTeste : IAsyncDisposable
     {
         private readonly string _nomeBanco;
@@ -516,6 +724,15 @@ public sealed class ChatAssistenteIntegracaoTestes
 public sealed class ChatIntegrationFactAttribute : FactAttribute
 {
     public ChatIntegrationFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION")))
+            Skip = "Defina CHAT_INTEGRATION_TEST_CONNECTION para executar a integração com SQL Server.";
+    }
+}
+
+public sealed class ChatIntegrationTheoryAttribute : TheoryAttribute
+{
+    public ChatIntegrationTheoryAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION")))
             Skip = "Defina CHAT_INTEGRATION_TEST_CONNECTION para executar a integração com SQL Server.";

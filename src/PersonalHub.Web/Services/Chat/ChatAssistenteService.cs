@@ -14,6 +14,7 @@ namespace PersonalHub.Web.Services.Chat;
 
 public sealed class ChatAssistenteService
 {
+    private const int TamanhoPaginaHistorico = 50;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly PersonalHubContext _context;
     private readonly IChatOllamaClient _ollama;
@@ -24,24 +25,47 @@ public sealed class ChatAssistenteService
         _ollama = ollama;
     }
 
-    public async Task<ChatCarregamentoDto> CarregarAsync(string usuarioId, CancellationToken cancellationToken)
+    public Task<ChatCarregamentoDto> CarregarAsync(string usuarioId, CancellationToken cancellationToken) =>
+        CarregarAsync(usuarioId, null, cancellationToken);
+
+    public async Task<ChatCarregamentoDto> CarregarAsync(
+        string usuarioId,
+        int? antesDoId,
+        CancellationToken cancellationToken)
     {
         ChatConversa conversa = await ObterConversaAsync(usuarioId, cancellationToken);
-        List<ChatMensagem> mensagens = await _context.ChatMensagens
-            .Where(mensagem => mensagem.ConversaId == conversa.Id)
-            .OrderBy(mensagem => mensagem.CriadaEm)
-            .ThenBy(mensagem => mensagem.Id)
+        IQueryable<ChatMensagem> consultaMensagens = _context.ChatMensagens
+            .Where(mensagem => mensagem.ConversaId == conversa.Id);
+        if (antesDoId.HasValue)
+            consultaMensagens = consultaMensagens.Where(mensagem => mensagem.Id < antesDoId.Value);
+
+        List<ChatMensagem> mensagensRecentes = await consultaMensagens
+            .OrderByDescending(mensagem => mensagem.Id)
+            .Take(TamanhoPaginaHistorico + 1)
             .ToListAsync(cancellationToken);
+        bool temMaisAntigas = mensagensRecentes.Count > TamanhoPaginaHistorico;
+        if (temMaisAntigas)
+            mensagensRecentes.RemoveAt(TamanhoPaginaHistorico);
+        mensagensRecentes.Reverse();
 
         ChatOpcoes opcoes = await ObterOpcoesAsync(usuarioId, cancellationToken);
-        return new ChatCarregamentoDto(mensagens.Select(MapearMensagem).ToList(), opcoes);
+        return new ChatCarregamentoDto(mensagensRecentes.Select(MapearMensagem).ToList(), opcoes, temMaisAntigas);
     }
+
+    public Task<ChatRespostaDto> EnviarAsync(
+        string usuarioId,
+        string? mensagem,
+        byte[]? imagem,
+        string? mimeType,
+        CancellationToken cancellationToken) =>
+        EnviarAsync(usuarioId, mensagem, imagem, mimeType, Guid.NewGuid(), cancellationToken);
 
     public async Task<ChatRespostaDto> EnviarAsync(
         string usuarioId,
         string? mensagem,
         byte[]? imagem,
         string? mimeType,
+        Guid requestId,
         CancellationToken cancellationToken)
     {
         string texto = (mensagem ?? string.Empty).Trim();
@@ -49,61 +73,107 @@ public sealed class ChatAssistenteService
             return new ChatRespostaDto(false, "Escreva uma mensagem ou anexe uma imagem.", null, "mensagem_vazia");
         if (texto.Length > 4000)
             return new ChatRespostaDto(false, "A mensagem deve ter no máximo 4.000 caracteres.", null, "mensagem_longa");
+        if (requestId == Guid.Empty)
+            return new ChatRespostaDto(false, "O identificador do envio é inválido. Atualize a página e tente novamente.", null, "request_id_invalido");
 
         ChatConversa conversa = await ObterConversaAsync(usuarioId, cancellationToken);
+        await using var transacao = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        await _context.ChatConversas
+            .FromSqlInterpolated($"SELECT * FROM ChatConversas WITH (UPDLOCK, HOLDLOCK) WHERE Id = {conversa.Id}")
+            .SingleAsync(cancellationToken);
+
+        string textoParaModelo = texto.Length > 0 ? texto : "Leia a imagem anexada e prepare rascunhos de despesas para revisão.";
+        string textoHistorico = texto.Length > 0 ? texto : "[Imagem anexada para extração de despesas]";
+        if (imagem is { Length: > 0 })
+            textoHistorico += "\n[Imagem processada localmente; o arquivo original não foi armazenado.]";
+
+        ChatMensagem? mensagemUsuario = await _context.ChatMensagens
+            .SingleOrDefaultAsync(item =>
+                item.ConversaId == conversa.Id &&
+                item.Papel == "user" &&
+                item.RequestId == requestId,
+                cancellationToken);
+        if (mensagemUsuario != null && !string.Equals(mensagemUsuario.Conteudo, textoHistorico, StringComparison.Ordinal))
+            return new ChatRespostaDto(false, "Este identificador de envio já foi usado com outra mensagem. Atualize a página e envie novamente.", null, "request_id_reutilizado");
+
+        if (mensagemUsuario != null)
+        {
+            ChatMensagem? respostaExistente = await _context.ChatMensagens
+                .SingleOrDefaultAsync(item =>
+                    item.ConversaId == conversa.Id &&
+                    item.Papel == "assistant" &&
+                    item.RequestId == requestId,
+                    cancellationToken);
+            if (respostaExistente != null && respostaExistente.Tipo != "erro")
+            {
+                await transacao.CommitAsync(cancellationToken);
+                return new ChatRespostaDto(true, respostaExistente.Conteudo, MapearMensagem(respostaExistente));
+            }
+
+            if (respostaExistente != null)
+            {
+                _context.ChatMensagens.Remove(respostaExistente);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+        }
+
         List<ChatMensagem> mensagensAnteriores = await _context.ChatMensagens
-            .Where(item => item.ConversaId == conversa.Id)
+            .Where(item => item.ConversaId == conversa.Id &&
+                (item.RequestId == null || item.RequestId != requestId))
             .OrderByDescending(item => item.CriadaEm)
             .ThenByDescending(item => item.Id)
             .Take(12)
             .ToListAsync(cancellationToken);
         mensagensAnteriores.Reverse();
 
-        DateTime agora = DateTime.Now;
-        string textoParaModelo = texto.Length > 0 ? texto : "Leia a imagem anexada e prepare rascunhos de despesas para revisão.";
-        string textoHistorico = texto.Length > 0 ? texto : "[Imagem anexada para extração de despesas]";
-        if (imagem is { Length: > 0 })
-            textoHistorico += "\n[Imagem processada localmente; o arquivo original não foi armazenado.]";
+        if (mensagemUsuario == null)
+        {
+            mensagemUsuario = new ChatMensagem(conversa.Id, "user", "texto", textoHistorico, DateTime.Now, requestId: requestId);
+            _context.ChatMensagens.Add(mensagemUsuario);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
 
-        ChatMensagem mensagemUsuario = new(conversa.Id, "user", "texto", textoHistorico, agora);
-        _context.ChatMensagens.Add(mensagemUsuario);
-        await _context.SaveChangesAsync(cancellationToken);
-
+        ChatRespostaDto resposta;
         try
         {
             ChatOpcoes opcoes = await ObterOpcoesAsync(usuarioId, cancellationToken);
             if (imagem is not { Length: > 0 } && ChatEdicaoParser.TentarInterpretar(texto, out ChatEdicaoIntent edicaoDireta))
-                return await ProcessarEdicaoAsync(conversa, edicaoDireta, opcoes, cancellationToken);
-            if (imagem is not { Length: > 0 } && ChatConsultaParser.TentarInterpretarTotalMensal(texto, out ChatConsultaIntent consultaDireta))
-                return await ProcessarConsultaAsync(conversa, consultaDireta, cancellationToken);
-
-            ChatInterpretacao interpretacao = await _ollama.InterpretarAsync(
-                textoParaModelo,
-                mensagensAnteriores.Select(item => new ChatTurn(item.Papel, item.Conteudo)).ToList(),
-                opcoes.Tags,
-                opcoes.Usuarios.Select(item => item.Nome).ToList(),
-                imagem,
-                mimeType,
-                cancellationToken);
-
-            return interpretacao.Acao switch
+                resposta = await ProcessarEdicaoAsync(conversa, edicaoDireta, opcoes, cancellationToken, requestId);
+            else if (imagem is not { Length: > 0 } && ChatConsultaParser.TentarInterpretarTotalMensal(texto, out ChatConsultaIntent consultaDireta))
+                resposta = await ProcessarConsultaAsync(conversa, consultaDireta, cancellationToken, requestId);
+            else
             {
-                "consulta" => await ProcessarConsultaAsync(conversa, interpretacao.Consulta, cancellationToken),
-                "rascunho" => await ProcessarRascunhosAsync(conversa, interpretacao, opcoes, cancellationToken),
-                "editar" => await ProcessarEdicaoAsync(conversa, interpretacao.Edicao, opcoes, cancellationToken),
-                "conversa" or "esclarecimento" => await SalvarRespostaAsync(
-                    conversa,
-                    "texto",
-                    ObterRespostaConversacional(interpretacao),
-                    null,
-                    cancellationToken),
-                _ => await SalvarRespostaAsync(
-                    conversa,
-                    "texto",
-                    "Não consegui identificar se você quer consultar despesas ou preparar um lançamento. Pode explicar de outra forma?",
-                    null,
-                    cancellationToken)
-            };
+                ChatInterpretacao interpretacao = await _ollama.InterpretarAsync(
+                    textoParaModelo,
+                    mensagensAnteriores.Select(item => new ChatTurn(item.Papel, item.Conteudo)).ToList(),
+                    opcoes.Tags,
+                    opcoes.Usuarios.Select(item => item.Nome).ToList(),
+                    imagem,
+                    mimeType,
+                    cancellationToken);
+
+                string acao = (interpretacao.Acao ?? string.Empty).Trim().ToLowerInvariant();
+                resposta = acao switch
+                {
+                    "consulta" => await ProcessarConsultaAsync(conversa, interpretacao.Consulta, cancellationToken, requestId),
+                    "rascunho" => await ProcessarRascunhosAsync(conversa, interpretacao, opcoes, cancellationToken, requestId),
+                    "editar" => await ProcessarEdicaoAsync(conversa, interpretacao.Edicao, opcoes, cancellationToken, requestId),
+                    "conversa" or "esclarecimento" => await SalvarRespostaAsync(
+                        conversa,
+                        "texto",
+                        ObterRespostaConversacional(interpretacao),
+                        null,
+                        cancellationToken,
+                        requestId),
+                    _ => await SalvarRespostaAsync(
+                        conversa,
+                        "texto",
+                        "Não consegui identificar se você quer consultar despesas ou preparar um lançamento. Pode explicar de outra forma?",
+                        null,
+                        cancellationToken,
+                        requestId)
+                };
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -111,13 +181,17 @@ public sealed class ChatAssistenteService
         }
         catch (Exception excecao) when (excecao is HttpRequestException or TaskCanceledException or InvalidDataException or JsonException)
         {
-            return await SalvarRespostaAsync(
+            resposta = await SalvarRespostaAsync(
                 conversa,
                 "erro",
                 "Não consegui acessar ou interpretar o Ollama local. Confira se ele está em execução e tente novamente. Sua mensagem foi mantida no histórico; nenhum lançamento foi gravado.",
                 null,
-                cancellationToken);
+                cancellationToken,
+                requestId);
         }
+
+        await transacao.CommitAsync(cancellationToken);
+        return resposta;
     }
 
     public async Task<ChatRespostaDto> ConfirmarDespesaAsync(
@@ -480,7 +554,8 @@ public sealed class ChatAssistenteService
         ChatConversa conversa,
         ChatInterpretacao interpretacao,
         ChatOpcoes opcoes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? requestId = null)
     {
         List<ChatRascunho> rascunhos = interpretacao.Despesas.Select((item, indice) =>
         {
@@ -526,22 +601,23 @@ public sealed class ChatAssistenteService
         }).ToList();
 
         if (rascunhos.Count == 0)
-            return await SalvarRespostaAsync(conversa, "texto", "Não encontrei lançamentos com dados suficientes nessa mensagem ou imagem. Confira se a imagem está legível ou descreva a despesa com valor e data.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "Não encontrei lançamentos com dados suficientes nessa mensagem ou imagem. Confira se a imagem está legível ou descreva a despesa com valor e data.", null, cancellationToken, requestId);
 
         string texto = "Preparei os lançamentos abaixo. Revise os dados e confirme cada despesa para gravá-la.";
 
-        return await SalvarRespostaAsync(conversa, "rascunho", texto, JsonSerializer.Serialize(rascunhos, JsonOptions), cancellationToken);
+        return await SalvarRespostaAsync(conversa, "rascunho", texto, JsonSerializer.Serialize(rascunhos, JsonOptions), cancellationToken, requestId);
     }
 
     private async Task<ChatRespostaDto> ProcessarEdicaoAsync(
         ChatConversa conversa,
         ChatEdicaoIntent? intent,
         ChatOpcoes opcoes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? requestId = null)
     {
         string busca = (intent?.TextoBusca ?? string.Empty).Trim();
         if (busca.Length < 2)
-            return await SalvarRespostaAsync(conversa, "texto", "Para editar uma despesa, informe o título ou estabelecimento e diga o que deseja alterar.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "Para editar uma despesa, informe o título ou estabelecimento e diga o que deseja alterar.", null, cancellationToken, requestId);
 
         var candidatas = await _context.Despesas.AsNoTracking()
             .Where(despesa => despesa.UsuariosEnvolvidos.Any(participante => participante.UsuarioId == conversa.UsuarioId))
@@ -565,21 +641,21 @@ public sealed class ChatAssistenteService
             .ToListAsync(cancellationToken);
 
         if (candidatas.Count == 0)
-            return await SalvarRespostaAsync(conversa, "texto", $"Não encontrei uma despesa associada à sua conta que corresponda a “{busca}”. Confira o título ou estabelecimento e tente novamente.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", $"Não encontrei uma despesa associada à sua conta que corresponda a “{busca}”. Confira o título ou estabelecimento e tente novamente.", null, cancellationToken, requestId);
 
         if (candidatas.Count > 1)
         {
             string opcoesTexto = string.Join("\n", candidatas.Take(5).Select(despesa =>
                 $"• {despesa.Titulo} — vencimento {despesa.Vencimento:dd/MM/yyyy}, total {despesa.Valor.GetValueOrDefault().ToString("C", CultureInfo.GetCultureInfo("pt-BR"))}"));
-            return await SalvarRespostaAsync(conversa, "texto", $"Encontrei mais de uma despesa que corresponde a “{busca}”. Qual delas você quer editar?\n{opcoesTexto}\n\nInforme um trecho mais específico do título ou a data de vencimento. Ainda não alterei nada.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", $"Encontrei mais de uma despesa que corresponde a “{busca}”. Qual delas você quer editar?\n{opcoesTexto}\n\nInforme um trecho mais específico do título ou a data de vencimento. Ainda não alterei nada.", null, cancellationToken, requestId);
         }
 
         if (intent == null || !TemCampoEdicaoSolicitado(intent))
-            return await SalvarRespostaAsync(conversa, "texto", "Encontrei a despesa. Diga quais dados deseja alterar, como título, valor, vencimento, número de parcelas, tag ou participantes.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "Encontrei a despesa. Diga quais dados deseja alterar, como título, valor, vencimento, número de parcelas, tag ou participantes.", null, cancellationToken, requestId);
 
         Despesa? despesaSelecionada = await _context.ObterDespesaComAgregados(candidatas[0].Id);
         if (despesaSelecionada == null || !despesaSelecionada.UsuariosEnvolvidos.Any(item => item.UsuarioId == conversa.UsuarioId))
-            return await SalvarRespostaAsync(conversa, "texto", "A despesa não está mais disponível para sua conta. Não alterei nenhuma informação.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "A despesa não está mais disponível para sua conta. Não alterei nenhuma informação.", null, cancellationToken, requestId);
 
         List<OcorrenciaDespesaRecorrente> ocorrenciasExistentes = await _context.OcorrenciasDespesasRecorrentes
             .AsNoTracking()
@@ -625,7 +701,7 @@ public sealed class ChatAssistenteService
         };
 
         string texto = $"Encontrei a despesa “{despesaSelecionada.Titulo}”. Revise os dados abaixo. A alteração só será aplicada quando você confirmar.";
-        return await SalvarRespostaAsync(conversa, "edicao", texto, JsonSerializer.Serialize(new[] { rascunho }, JsonOptions), cancellationToken);
+        return await SalvarRespostaAsync(conversa, "edicao", texto, JsonSerializer.Serialize(new[] { rascunho }, JsonOptions), cancellationToken, requestId);
     }
 
     public async Task<ChatRespostaDto> ConfirmarEdicaoAsync(
@@ -820,21 +896,27 @@ public sealed class ChatAssistenteService
     private async Task<ChatRespostaDto> ProcessarConsultaAsync(
         ChatConversa conversa,
         ChatConsultaIntent consulta,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? requestId = null)
     {
+        if (!TentarNormalizarSituacao(consulta.Situacao, out string situacao))
+            return await SalvarRespostaAsync(conversa, "texto", "Não reconheci a situação solicitada. Escolha entre todas, pagas, abertas, pendentes ou vencidas.", null, cancellationToken, requestId);
+        if (!TentarNormalizarAgrupamento(consulta.AgruparPor, out string agruparPor))
+            return await SalvarRespostaAsync(conversa, "texto", "Não reconheci o agrupamento solicitado. Posso agrupar por tag ou mostrar os lançamentos sem agrupamento.", null, cancellationToken, requestId);
+
         DateOnly hoje = DateOnly.FromDateTime(DateTime.Today);
         DateOnly inicio = consulta.Inicio ?? new DateOnly(hoje.Year, hoje.Month, 1);
         DateOnly fim = consulta.Fim ?? new DateOnly(inicio.Year, inicio.Month, DateTime.DaysInMonth(inicio.Year, inicio.Month));
         if (inicio > fim)
-            return await SalvarRespostaAsync(conversa, "texto", "O início do período ficou depois do fim. Pode informar as datas novamente?", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "O início do período ficou depois do fim. Pode informar as datas novamente?", null, cancellationToken, requestId);
         bool temDataComparacao = consulta.InicioComparacao.HasValue || consulta.FimComparacao.HasValue;
         if (temDataComparacao && (!consulta.InicioComparacao.HasValue || !consulta.FimComparacao.HasValue || consulta.InicioComparacao > consulta.FimComparacao))
-            return await SalvarRespostaAsync(conversa, "texto", "Não consegui determinar as duas datas do período de comparação. Pode informar os meses que deseja comparar?", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "Não consegui determinar as duas datas do período de comparação. Pode informar os meses que deseja comparar?", null, cancellationToken, requestId);
 
         if (PeriodoExcedeLimite(inicio, fim) ||
             (consulta.InicioComparacao.HasValue && consulta.FimComparacao.HasValue &&
                 PeriodoExcedeLimite(consulta.InicioComparacao.Value, consulta.FimComparacao.Value)))
-            return await SalvarRespostaAsync(conversa, "texto", "O período deve ter no máximo dez anos. Informe um intervalo menor para gerar o relatório.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "O período deve ter no máximo dez anos. Informe um intervalo menor para gerar o relatório.", null, cancellationToken, requestId);
 
         List<string> tagsSolicitadas = (consulta.Tags ?? new List<string>())
             .Where(tag => !string.IsNullOrWhiteSpace(tag))
@@ -843,7 +925,7 @@ public sealed class ChatAssistenteService
             .ToList();
         (List<int> tags, bool todasEncontradas) = await ObterIdsTagsAsync(tagsSolicitadas, cancellationToken);
         if (!todasEncontradas)
-            return await SalvarRespostaAsync(conversa, "texto", "Não encontrei todas as tags informadas. Escolha tags existentes ou faça a consulta sem esse filtro.", null, cancellationToken);
+            return await SalvarRespostaAsync(conversa, "texto", "Não encontrei todas as tags informadas. Escolha tags existentes ou faça a consulta sem esse filtro.", null, cancellationToken, requestId);
 
         DateTime inicioDate = inicio.ToDateTime(TimeOnly.MinValue);
         DateTime fimDate = fim.ToDateTime(TimeOnly.MaxValue);
@@ -856,16 +938,16 @@ public sealed class ChatAssistenteService
         }
 
         List<ChatLinhaDespesa> itens = await ObterItensAsync(conversa.UsuarioId, inicioDate, fimDate, consulta.Texto, tags, cancellationToken);
-        itens = AplicarSituacao(itens, consulta.Situacao, hoje);
+        itens = AplicarSituacao(itens, situacao, hoje);
 
-        ChatPayloadConsulta payload = CriarPayload(conversa.UsuarioId, inicio, fim, itens, consulta.AgruparPor);
+        ChatPayloadConsulta payload = CriarPayload(conversa.UsuarioId, inicio, fim, itens, agruparPor);
         ChatPayloadComparacao? comparacao = null;
         if (consulta.InicioComparacao.HasValue && consulta.FimComparacao.HasValue && consulta.InicioComparacao <= consulta.FimComparacao)
         {
             DateTime comparacaoInicio = consulta.InicioComparacao.Value.ToDateTime(TimeOnly.MinValue);
             DateTime comparacaoFim = consulta.FimComparacao.Value.ToDateTime(TimeOnly.MaxValue);
             List<ChatLinhaDespesa> itensComparacao = await ObterItensAsync(conversa.UsuarioId, comparacaoInicio, comparacaoFim, consulta.Texto, tags, cancellationToken);
-            itensComparacao = AplicarSituacao(itensComparacao, consulta.Situacao, hoje);
+            itensComparacao = AplicarSituacao(itensComparacao, situacao, hoje);
             comparacao = new ChatPayloadComparacao(
                 FormatarPeriodo(inicio, fim),
                 itens.Sum(item => item.Valor),
@@ -879,7 +961,7 @@ public sealed class ChatAssistenteService
         }
 
         string conteudo = CriarResumo(payload);
-        return await SalvarRespostaAsync(conversa, "consulta", conteudo, JsonSerializer.Serialize(payload, JsonOptions), cancellationToken);
+        return await SalvarRespostaAsync(conversa, "consulta", conteudo, JsonSerializer.Serialize(payload, JsonOptions), cancellationToken, requestId);
     }
 
     private async Task<List<ChatLinhaDespesa>> ObterItensAsync(
@@ -917,18 +999,43 @@ public sealed class ChatAssistenteService
 
     private static List<ChatLinhaDespesa> AplicarSituacao(List<ChatLinhaDespesa> itens, string? situacao, DateOnly hoje)
     {
-        string status = (situacao ?? "todas").Trim().ToLowerInvariant();
-        return status switch
+        return situacao switch
         {
-            "pagas" or "paga" => itens.Where(item => item.Pago).ToList(),
-            "abertas" or "aberta" => itens.Where(item => !item.Pago).ToList(),
-            "pendentes" or "pendente" => itens.Where(item => !item.Pago && DateOnly.FromDateTime(item.Data) >= hoje).ToList(),
-            "vencidas" or "vencida" => itens.Where(item => !item.Pago && DateOnly.FromDateTime(item.Data) < hoje).ToList(),
-            _ => itens
+            "pagas" => itens.Where(item => item.Pago).ToList(),
+            "abertas" => itens.Where(item => !item.Pago).ToList(),
+            "pendentes" => itens.Where(item => !item.Pago && DateOnly.FromDateTime(item.Data) >= hoje).ToList(),
+            "vencidas" => itens.Where(item => !item.Pago && DateOnly.FromDateTime(item.Data) < hoje).ToList(),
+            "todas" => itens,
+            _ => throw new InvalidOperationException("A situação da consulta deve ser validada antes de filtrar despesas.")
         };
     }
 
-    private static ChatPayloadConsulta CriarPayload(string usuarioAtualId, DateOnly inicio, DateOnly fim, List<ChatLinhaDespesa> itens, string? agruparPor)
+    private static bool TentarNormalizarSituacao(string? valor, out string situacao)
+    {
+        situacao = (valor ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "todas" or "toda" => "todas",
+            "pagas" or "paga" => "pagas",
+            "abertas" or "aberta" => "abertas",
+            "pendentes" or "pendente" => "pendentes",
+            "vencidas" or "vencida" => "vencidas",
+            _ => string.Empty
+        };
+        return situacao.Length > 0;
+    }
+
+    private static bool TentarNormalizarAgrupamento(string? valor, out string agrupamento)
+    {
+        agrupamento = (valor ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "nenhum" => "nenhum",
+            "tag" => "tag",
+            _ => string.Empty
+        };
+        return agrupamento.Length > 0;
+    }
+
+    private static ChatPayloadConsulta CriarPayload(string usuarioAtualId, DateOnly inicio, DateOnly fim, List<ChatLinhaDespesa> itens, string agrupamento)
     {
         List<ChatItemConsulta> itensDto = itens.Select(item =>
         {
@@ -953,7 +1060,7 @@ public sealed class ChatAssistenteService
         decimal total = itens.Sum(item => item.Valor);
         decimal parteUsuario = itensDto.Sum(item => item.ParteUsuario);
         List<ChatGrupoConsulta> grupos = new();
-        if (string.Equals(agruparPor, "tag", StringComparison.OrdinalIgnoreCase))
+        if (agrupamento == "tag")
         {
             grupos = itens
                 .SelectMany(item =>
@@ -1058,9 +1165,10 @@ public sealed class ChatAssistenteService
         string tipo,
         string conteudo,
         string? dadosJson,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? requestId = null)
     {
-        ChatMensagem mensagem = new(conversa.Id, "assistant", tipo, conteudo, DateTime.Now, dadosJson);
+        ChatMensagem mensagem = new(conversa.Id, "assistant", tipo, conteudo, DateTime.Now, dadosJson, requestId);
         _context.ChatMensagens.Add(mensagem);
         await _context.SaveChangesAsync(cancellationToken);
         return new ChatRespostaDto(true, conteudo, MapearMensagem(mensagem));
@@ -1113,4 +1221,7 @@ public sealed class ChatAssistenteService
     private sealed record ChatLinhaDespesa(Despesa Despesa, DateTime Data, decimal Valor, bool Pago);
 }
 
-public sealed record ChatCarregamentoDto(IReadOnlyList<ChatMensagemDto> Mensagens, ChatOpcoes Opcoes);
+public sealed record ChatCarregamentoDto(
+    IReadOnlyList<ChatMensagemDto> Mensagens,
+    ChatOpcoes Opcoes,
+    bool TemMaisAntigas = false);
