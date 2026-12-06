@@ -32,6 +32,8 @@
         historyLoaded: false,
         loadingOlder: false,
         historyTask: null,
+        historyLoadPromise: null,
+        activeSendPromise: null,
         temMaisAntigas: false,
         idMaisAntigo: null,
         requestId: null,
@@ -52,10 +54,34 @@
             // O estado do painel continua funcional mesmo quando o navegador bloqueia o armazenamento local.
         }
 
-        if (open && !state.historyLoaded) carregarHistorico();
+        if (open && !state.historyLoaded) iniciarCarregamentoHistorico();
         if (open && focusComposer) input.focus();
         if (!open && restoreFocus) launcher.focus();
     };
+
+    function iniciarCarregamentoHistorico(antesDoId = null, reiniciar = false) {
+        if (state.historyLoadPromise) {
+            if (!reiniciar) return state.historyLoadPromise;
+            const anterior = state.historyLoadPromise;
+            let carregamento;
+            carregamento = anterior
+                .then(() => carregarHistorico(antesDoId, reiniciar))
+                .finally(() => {
+                    if (state.historyLoadPromise === carregamento)
+                        state.historyLoadPromise = null;
+                });
+            state.historyLoadPromise = carregamento;
+            return carregamento;
+        }
+
+        let carregamento;
+        carregamento = carregarHistorico(antesDoId, reiniciar).finally(() => {
+            if (state.historyLoadPromise === carregamento)
+                state.historyLoadPromise = null;
+        });
+        state.historyLoadPromise = carregamento;
+        return carregamento;
+    }
 
     function criarRequestId() {
         if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -375,7 +401,7 @@
             const response = await fetch(widget.dataset.confirmEditUrl, { method: "POST", body: formData, credentials: "same-origin" });
             const result = await response.json();
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível atualizar a despesa.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Despesa atualizada.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -408,7 +434,7 @@
                 return;
             }
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível confirmar o lançamento.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Despesa cadastrada.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -458,7 +484,7 @@
                 return;
             }
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível confirmar todas as despesas.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Todas as despesas foram cadastradas.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -470,6 +496,15 @@
     function renderizarMensagem(mensagem, permitirRepeticao = false, inserirNoInicio = false) {
         const artigo = criarElemento("article", `chat-message ${mensagem.papel === "user" ? "chat-message-user" : "chat-message-assistant"}`);
         artigo.dataset.messageId = String(mensagem.id);
+        if (mensagem.requestId) {
+            artigo.dataset.requestId = String(mensagem.requestId);
+            if (mensagem.papel === "user" &&
+                mensagem.requestId === state.requestId &&
+                state.pendingUserMessage?.classList.contains("is-pending")) {
+                artigo.classList.add("is-pending");
+                state.pendingUserMessage = artigo;
+            }
+        }
         artigo.append(criarElemento("div", "chat-bubble", mensagem.conteudo));
         if (mensagem.consulta) renderizarTabelaConsulta(artigo, mensagem.consulta);
         if (mensagem.rascunhos?.length) {
@@ -520,6 +555,9 @@
     }
 
     async function carregarHistorico(antesDoId = null, reiniciar = false) {
+        if (reiniciar && state.activeSendPromise)
+            await state.activeSendPromise;
+
         if (state.loadingOlder) {
             if (!reiniciar && antesDoId !== null) return;
             const carregamentoAtual = state.historyTask;
@@ -547,16 +585,65 @@
             const mensagensCarregadas = result.mensagens ?? [];
 
             if (reiniciar || !paginacaoAntiga) {
+                const mensagemPendente = state.pendingUserMessage;
+                const preservarEnvioIncerto = Boolean(mensagemPendente?.classList.contains("is-pending"));
+                const requestIdPendente = mensagemPendente?.dataset.requestId;
+                const erroTransiente = preservarEnvioIncerto
+                    ? messages.querySelector(".chat-transient-error")
+                    : null;
                 messages.replaceChildren();
-                if (!mensagensCarregadas.length) {
+                if (!mensagensCarregadas.length && !preservarEnvioIncerto) {
                     adicionarMensagemAssistente("Olá! Posso consultar seus gastos, comparar períodos ou preparar um lançamento. Você poderá revisar os dados antes de gravar.");
                     mostrarSugestoes();
                 } else {
-                    mensagensCarregadas.forEach(mensagem => renderizarMensagem(mensagem));
+                    mensagensCarregadas.forEach(mensagem =>
+                        renderizarMensagem(
+                            mensagem,
+                            mensagem.papel === "assistant" &&
+                                mensagem.tipo === "erro" &&
+                                mensagem.requestId === state.requestId));
+                }
+
+                if (preservarEnvioIncerto && mensagemPendente) {
+                    const mensagemPersistida = Array.from(messages.querySelectorAll(".chat-message-user"))
+                        .find(mensagem => mensagem.dataset.requestId === requestIdPendente);
+                    const respostaPersistida = mensagensCarregadas.find(mensagem =>
+                        mensagem.papel === "assistant" && mensagem.requestId === requestIdPendente);
+
+                    if (mensagemPersistida) {
+                        state.pendingUserMessage = mensagemPersistida;
+                        if (respostaPersistida) {
+                            mensagemPersistida.classList.remove("is-pending");
+                            if (respostaPersistida.tipo !== "erro") {
+                                const formularioAindaContemPedido = state.requestSignature ===
+                                    assinaturaDaSolicitacao(input.value.trim(), imageInput.files?.[0]);
+                                if (formularioAindaContemPedido) {
+                                    input.value = "";
+                                    limparAnexo();
+                                }
+                                state.pendingUserMessage = null;
+                                state.requestId = null;
+                                state.requestSignature = null;
+                            }
+                        } else {
+                            mensagemPersistida.classList.add("is-pending");
+                            if (erroTransiente) messages.append(erroTransiente);
+                        }
+                    } else {
+                        state.pendingUserMessage = mensagemPendente;
+                        messages.append(mensagemPendente);
+                        if (erroTransiente) messages.append(erroTransiente);
+                    }
                 }
                 state.idMaisAntigo = mensagensCarregadas[0]?.id ?? null;
             } else {
-                [...mensagensCarregadas].reverse().forEach(mensagem => renderizarMensagem(mensagem, false, true));
+                [...mensagensCarregadas].reverse().forEach(mensagem =>
+                    renderizarMensagem(
+                        mensagem,
+                        mensagem.papel === "assistant" &&
+                            mensagem.tipo === "erro" &&
+                            mensagem.requestId === state.requestId,
+                        true));
                 if (mensagensCarregadas.length)
                     state.idMaisAntigo = mensagensCarregadas[0].id;
                 messages.scrollTop = messages.scrollHeight - alturaAnterior + rolagemAnterior;
@@ -577,7 +664,7 @@
 
     async function carregarMensagensAntigas() {
         if (state.idMaisAntigo === null || !state.temMaisAntigas) return;
-        await carregarHistorico(state.idMaisAntigo);
+        await iniciarCarregamentoHistorico(state.idMaisAntigo);
     }
 
     function mostrarIndicadorPensando() {
@@ -647,6 +734,17 @@
     async function enviarMensagem(event) {
         event.preventDefault();
         if (state.busy) return;
+        if (state.historyLoadPromise)
+            await state.historyLoadPromise;
+        if (!state.historyLoaded) {
+            await iniciarCarregamentoHistorico();
+            if (!state.historyLoaded) {
+                definirStatus("Não foi possível carregar o histórico. Reabra o chat e tente novamente.");
+                return;
+            }
+        }
+        if (state.busy) return;
+
         const texto = input.value.trim();
         const arquivo = imageInput.files?.[0];
         if (!texto && !arquivo) return;
@@ -684,6 +782,10 @@
         formData.append("mensagem", texto);
         if (arquivo) formData.append("imagem", arquivo);
 
+        let concluirEnvio;
+        const envioAtivo = new Promise(resolve => { concluirEnvio = resolve; });
+        state.activeSendPromise = envioAtivo;
+
         try {
             const response = await fetch(widget.dataset.sendUrl, {
                 method: "POST",
@@ -693,8 +795,20 @@
             });
             const result = await response.json().catch(() => null);
             messages.querySelector('[data-thinking="true"]')?.remove();
-            if (!response.ok || !result?.sucesso)
+            if (!response.ok || !result?.sucesso) {
+                const rejeicaoDefinitiva = result?.sucesso === false ||
+                    (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429);
+                if (rejeicaoDefinitiva) {
+                    state.pendingUserMessage?.remove();
+                    state.pendingUserMessage = null;
+                    adicionarMensagemAssistente(
+                        result?.mensagem || `O servidor rejeitou a solicitação (HTTP ${response.status}).`);
+                    messages.lastElementChild?.classList.add("chat-transient-error");
+                    definirStatus("A solicitação foi rejeitada. Corrija os dados e tente novamente.");
+                    return;
+                }
                 throw new Error(result?.mensagem || `Não foi possível concluir o envio (HTTP ${response.status}).`);
+            }
 
             const falhaRecuperavel = result.resposta?.tipo === "erro";
             if (result.resposta) renderizarMensagem(result.resposta, falhaRecuperavel);
@@ -730,6 +844,9 @@
             state.abortController = null;
             atualizarEstadoEnvio(false);
             if (!panel.hidden) input.focus();
+            if (state.activeSendPromise === envioAtivo)
+                state.activeSendPromise = null;
+            concluirEnvio();
         }
     }
 
@@ -750,7 +867,7 @@
             state.pendingUserMessage = null;
             state.historyLoaded = false;
             limparAnexo();
-            await carregarHistorico(null, true);
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Histórico limpo.");
         } catch (error) {
             definirStatus(String(error.message ?? error));

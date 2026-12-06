@@ -96,6 +96,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluído: corrigir a identificação de despesa na edição pelo chat quando o usuário informa o título atual após “de título”, inclusive entre aspas, e extrair corretamente valor monetário seguido de `€`.
 - Concluído: entregar as melhorias das issues #6–#12 no chat: validação estrita de filtros, histórico paginado, cancelamento com reenvio idempotente, acessibilidade mobile, sugestões iniciais, prévia de imagens e tabelas responsivas.
 - Concluído: corrigir o toque no diálogo de confirmação do chat em telas pequenas, cobrir intervalos de consulta/comparação inválidos e o limite de dez anos, e mover os locks específicos de SQL Server para a Infraestrutura.
+- Concluído: corrigir achados da revisão do PR #15: validar a conversa antes de adquirir lock em mensagem, preservar envio pendente e retry durante recargas completas do histórico e diferenciar rejeições HTTP definitivas de falhas de transporte.
 
 ### P2
 
