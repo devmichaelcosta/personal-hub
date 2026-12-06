@@ -31,6 +31,8 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 ## Features de produto
 
+- Concluído: cadastrar faturas pontuais de cartão com itens, responsáveis e detalhamento no dashboard, respeitando o filtro de usuários (issue #3).
+
 - Concluido: interpretar pedidos naturais de alteracao de titulo no chat, separando o titulo atual do novo titulo em frases como Altere titulo da despesa X para Y.
 
 ### P0

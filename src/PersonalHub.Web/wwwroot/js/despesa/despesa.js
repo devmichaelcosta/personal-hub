@@ -36,6 +36,18 @@ export default class Despesa
             const parcelado = tipo === 0;
             const gerarVarias = tipo === 1;
             const recorrente = tipo === 2;
+            const cartao = tipo === 3;
+            $("#itens-cartao").toggleClass("visually-hidden", !cartao);
+            $("#total-fatura-cartao").toggleClass("visually-hidden", !cartao);
+            $("#usuarios-envolvidos-normal").toggleClass("visually-hidden", cartao);
+            $("#ValorParcela").closest(".col-md-6").toggleClass("visually-hidden", cartao);
+            if (cartao) {
+                valorEl.rules("remove", "greaterThanZero");
+                $("#UsuariosEnvolvidos").rules("remove", "required");
+            } else {
+                valorEl.rules("add", { greaterThanZero: true });
+                $("#UsuariosEnvolvidos").rules("add", { required: true, messages: { required: "Selecione ao menos um usuário" } });
+            }
 
             if (parcelado) {
                 $("#campos-tipo-gerar-varias").addClass("visually-hidden");
@@ -43,17 +55,53 @@ export default class Despesa
             } else if (gerarVarias) {
                 $("#campos-tipo-gerar-varias").removeClass("visually-hidden");
                 qtdParcelasEl.val(1).prop("disabled", true);
-            } else if (recorrente) {
+            } else if (recorrente || cartao) {
                 $("#campos-tipo-gerar-varias").addClass("visually-hidden");
                 qtdParcelasEl.val(0).prop("disabled", true);
             }
 
-            $("#campo-qtd-parcelas, #campo-total-despesa").toggleClass("visually-hidden", recorrente);
+            $("#campo-qtd-parcelas, #campo-total-despesa").toggleClass("visually-hidden", recorrente || cartao);
             $("#label-valor-despesa").text(parcelado ? "Valor parcela" : "Valor mensal");
         };
 
         $("[name=Tipo]").off("change.tipoCadastro").on("change.tipoCadastro", atualizarTipoCadastro);
         atualizarTipoCadastro();
+
+        const atualizarTotalCartao = function () {
+            const total = $("#lista-itens-cartao .item-cartao-valor").toArray()
+                .reduce((soma, campo) => soma + (parseFloat(campo.value) || 0), 0);
+            $("#total-itens-cartao").text(new Intl.NumberFormat("pt-BR", {
+                style: "currency",
+                currency: "BRL"
+            }).format(total));
+        };
+
+        $("#adicionar-item-cartao").off("click").on("click", function () {
+            const index = $("#lista-itens-cartao .item-cartao").length;
+            const linha = $(`<div class="item-cartao row g-2 mb-2">
+                <div class="col"><input class="form-control" name="ItensCartao[${index}].Titulo" aria-label="Título do item" placeholder="Título" required></div>
+                <div class="col"><input class="form-control item-cartao-valor" name="ItensCartao[${index}].Valor" aria-label="Valor do item" type="number" min="0.01" step="0.01" required></div>
+                <div class="col"><select class="form-select" name="ItensCartao[${index}].UsuarioId" aria-label="Responsável pelo item" required></select></div>
+                <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger btn-icon remover-item-cartao" title="Remover item da fatura" aria-label="Remover item da fatura"><i class="fa fa-trash" aria-hidden="true"></i></button></div>
+            </div>`);
+            $("#UsuariosEnvolvidos option").each((_, option) => linha.find("select").append($('<option></option>').val(option.value).text(option.text)));
+            $("#lista-itens-cartao").append(linha);
+            linha.find("select").val($("#UsuariosEnvolvidos").data("default-user"));
+            atualizarTotalCartao();
+        });
+        $("#lista-itens-cartao").off("input.totalCartao change.totalCartao", ".item-cartao-valor")
+            .on("input.totalCartao change.totalCartao", ".item-cartao-valor", atualizarTotalCartao);
+        $(document).off("click.removerCartao").on("click.removerCartao", ".remover-item-cartao", function () {
+            $(this).closest(".item-cartao").remove();
+            $("#lista-itens-cartao .item-cartao").each(function (index) { $(this).find("[name]").each(function () { this.name = this.name.replace(/ItensCartao\[\d+\]/, `ItensCartao[${index}]`); }); });
+            atualizarTotalCartao();
+        });
+
+        if (parseInt($('[name=Tipo]:checked').val(), 10) === 3 && !$("#lista-itens-cartao .item-cartao").length) {
+            $("#adicionar-item-cartao").trigger("click");
+        } else {
+            atualizarTotalCartao();
+        }
 
         $(".campos-calculadores-total")
             .off("input.calculadorTotal change.calculadorTotal")
@@ -70,15 +118,12 @@ export default class Despesa
         });
 
         valorEl.trigger('change');
-        valorEl.rules("add", { greaterThanZero: true });
+        if (parseInt($('[name=Tipo]:checked').val(), 10) !== 3) valorEl.rules("add", { greaterThanZero: true });
 
         qtdParcelasEl.rules("add", { greaterThanZero: true });
 
-        $("#UsuariosEnvolvidos").rules("add", {
-            required: true,
-            messages: {
-                required: "Selecione ao menos um usuário"
-            }
+        if (parseInt($('[name=Tipo]:checked').val(), 10) !== 3) $("#UsuariosEnvolvidos").rules("add", {
+            required: true, messages: { required: "Selecione ao menos um usuário" }
         });
 
         Tags.init("select[id=Tags]");

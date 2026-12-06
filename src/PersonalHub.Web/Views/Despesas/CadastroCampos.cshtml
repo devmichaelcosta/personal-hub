@@ -14,6 +14,8 @@
                 <input type="radio" name="Tipo" id="RecorrenteMensal" value="2"
                     @(Model.Tipo == TipoCadastroDespesa.RecorrenteMensal ? "checked='checked'" : "") />
                 <label for="RecorrenteMensal" class="control-label">Recorrente mensal</label>
+                <input type="radio" name="Tipo" id="Cartao" value="3" @(Model.Tipo == TipoCadastroDespesa.Cartao ? "checked='checked'" : "") />
+                <label for="Cartao" class="control-label">Cartão</label>
             </div>
             <div class="float-start @Model.ObterCssTipoCadastro()" id="campos-tipo-gerar-varias">
                 Gerar para  
@@ -24,6 +26,18 @@
     </div>
 </div>
 
+<div id="itens-cartao" class="visually-hidden">
+    <h6>Itens da fatura</h6>
+    <div id="lista-itens-cartao"></div>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="adicionar-item-cartao">
+        <i class="fa fa-plus" aria-hidden="true"></i>
+        Adicionar item
+    </button>
+    <div id="total-fatura-cartao" class="visually-hidden" aria-live="polite">
+        <span>Total da fatura</span>
+        <output id="total-itens-cartao">R$ 0,00</output>
+    </div>
+</div>
 <div class="form-group">
     <label asp-for="Titulo" class="control-label">Título</label>
     <input asp-for="Titulo" class="form-control" />
@@ -56,9 +70,9 @@
         <span asp-validation-for="Vencimento" class="text-danger"></span>
     </div>
 </div> 
-<div class="form-group">
+<div class="form-group" id="usuarios-envolvidos-normal">
     <label asp-for="UsuariosEnvolvidos" class="control-label">Usuários Envolvidos</label>
-    <select asp-for="UsuariosEnvolvidos"  multiple class="form-control" asp-items="ViewBag.UsuariosDisponiveis">
+    <select asp-for="UsuariosEnvolvidos"  multiple class="form-control" asp-items="ViewBag.UsuariosDisponiveis" data-default-user="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
     </select>
     <span asp-validation-for="UsuariosEnvolvidos" class="text-danger"></span>
 </div>
