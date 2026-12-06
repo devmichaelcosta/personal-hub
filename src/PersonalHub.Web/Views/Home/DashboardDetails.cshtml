@@ -174,7 +174,7 @@
                     <table id="tb-despesas" class="table table-borderless align-middle dashboard-table">
                         <thead>
                             <tr>
-                                <th style="width:42px"><input type="checkbox" id="selecionar-todas-despesas" aria-label="Selecionar todas" /></th>
+                                <th style="width:42px"><input type="checkbox" id="selecionar-todas-despesas" aria-label="Selecionar todas as despesas" /></th>
                                 <th style="width:32px"></th>
                                 <th data-sort-key="titulo">DESPESA</th>
                                 <th style="width:260px" data-sort-key="tags">CATEGORIAS / CONTA</th>
@@ -192,6 +192,7 @@
                                     <td>
                                         <input class="form-check-input despesa-selecao" type="checkbox" name="Selecionadas"
                                                id="@(despesa.Recorrente ? $"ocorrencia-{despesa.OcorrenciaId}" : $"despesa-{despesa.DespesaId}-{despesa.ParcelaId}")"
+                                               aria-label="Selecionar despesa: @despesa.Titulo"
                                                data-parcela-id="@despesa.ParcelaId" data-ocorrencia-id="@despesa.OcorrenciaId">
                                     </td>
                                     <td><span class="status-dot" aria-hidden="true"></span></td>
@@ -223,14 +224,11 @@
                                         }
                                     </td>
                                     <td class="text-end text-nowrap">
-                                        @if (!despesa.Cartao)
-                                        {
                                         <button class="btn btn-sm btn-icon btn-editar"
                                                 data-action-editar="@Url.Action("EdicaoModal", "Despesas", new { id = despesa.DespesaId, parcelaId = despesa.ParcelaId, ocorrenciaId = despesa.OcorrenciaId })"
                                                 title="Editar despesa">
                                             <i class="fa fa-edit"></i>
                                         </button>
-                                        }
                                         <a class="btn btn-sm btn-danger btn-icon btn-deletar"
                                            data-action="@Url.Action("Deletar", "Despesas", new { id = despesa.DespesaId })"
                                            data-recorrente="@(despesa.Recorrente ? "true" : "false")"

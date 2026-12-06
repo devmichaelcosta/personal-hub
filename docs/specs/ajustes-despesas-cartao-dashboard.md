@@ -18,7 +18,7 @@ O cadastro de despesas com cartão e o dashboard precisam ocupar menos espaço e
 ## Fora de escopo e premissas
 
 - Não alterar rotas, contratos, autorização, persistência ou regras de rateio e cálculo financeiro.
-- O tipo da despesa continua somente leitura na edição, conforme o fluxo atual; as opções radio pertencem ao formulário de criação.
+- O tipo da despesa continua somente leitura na edição, exibindo Cartão quando aplicável; as opções radio pertencem ao formulário de criação.
 - O total visual da fatura acompanha os itens no navegador, enquanto o servidor continua sendo a autoridade que calcula o valor persistido.
 - Em viewports estreitos os indicadores podem empilhar; a linha única se aplica quando há largura suficiente.
 - Os dados existentes e mudanças locais anteriores são preservados.
@@ -50,6 +50,10 @@ Then o item é removido e o controle de ícone tem nome acessível para leitor d
 Given que há despesas selecionadas<br>
 When a pessoa escolhe marcá-las como pagas<br>
 Then uma confirmação informa a ação e a quantidade; cancelar não envia alterações e confirmar atualiza somente as selecionadas.
+
+Given que há despesas listadas<br>
+When a pessoa seleciona linhas individualmente ou usa o controle de seleção do cabeçalho<br>
+Then cada checkbox de linha tem nome acessível com o título da despesa e o controle do cabeçalho reflete seleção nenhuma, completa ou parcial.
 
 Given que há despesas selecionadas<br>
 When a pessoa escolhe marcá-las como não pagas<br>

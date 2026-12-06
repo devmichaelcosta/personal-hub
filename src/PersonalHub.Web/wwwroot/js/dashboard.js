@@ -49,9 +49,23 @@ export default class Dashboard
             despesasModulo.listarDespesasDashboard();
         });
 
-        const selecionar = () => $(".despesa-selecao:checked");
+        const checkboxesDespesa = () => $(".despesa-selecao");
+        const selecionar = () => checkboxesDespesa().filter(":checked");
+        const checkboxSelecionarTodas = $("#selecionar-todas-despesas");
+        const atualizarEstadoSelecionarTodas = () => {
+            const total = checkboxesDespesa().length;
+            const selecionadas = selecionar().length;
+            checkboxSelecionarTodas
+                .prop("checked", total > 0 && selecionadas === total)
+                .prop("indeterminate", selecionadas > 0 && selecionadas < total);
+        };
         $(".ver-detalhes-cartao").off("click").on("click", function () { Swal.fire({ title: "Itens da fatura", html: $("#" + $(this).data("target")).html(), confirmButtonText: "Fechar" }); });
-        $("#selecionar-todas-despesas").off("change").on("change", function () { $(".despesa-selecao").prop("checked", this.checked); });
+        checkboxSelecionarTodas.off("change").on("change", function () {
+            checkboxesDespesa().prop("checked", this.checked);
+            atualizarEstadoSelecionarTodas();
+        });
+        checkboxesDespesa().off("change").on("change", atualizarEstadoSelecionarTodas);
+        atualizarEstadoSelecionarTodas();
         const atualizarPagamentoSelecionadas = async pago => {
             const items = selecionar().toArray();
             if (!items.length) return;
@@ -120,7 +134,7 @@ export default class Dashboard
                 return;
             }
 
-            checkbox.prop("checked", !checkbox.is(":checked"));
+            checkbox.prop("checked", !checkbox.is(":checked")).trigger("change");
         });
 
         $(".btn-editar").unbind('click');

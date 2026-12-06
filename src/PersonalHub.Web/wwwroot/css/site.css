@@ -6593,7 +6593,7 @@ body.app-design-system .swal2-html-container {
     font-weight: 700;
 }
 
-body.app-design-system .dashboard-indicadores {
+body.app-design-system .dashboard-page .dashboard-indicadores {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     grid-template-rows: auto;
@@ -6701,13 +6701,13 @@ body.app-design-system .dashboard-filters .form-select {
 }
 
 @media (max-width: 991.98px) {
-    body.app-design-system .dashboard-indicadores {
+    body.app-design-system .dashboard-page .dashboard-indicadores {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
 
 @media (max-width: 575.98px) {
-    body.app-design-system .dashboard-indicadores {
+    body.app-design-system .dashboard-page .dashboard-indicadores {
         grid-template-columns: minmax(0, 1fr) !important;
     }
 
