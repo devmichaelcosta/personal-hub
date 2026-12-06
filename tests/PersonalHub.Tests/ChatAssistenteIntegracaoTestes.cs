@@ -677,6 +677,42 @@ public sealed class ChatAssistenteIntegracaoTestes
     }
 
     [ChatIntegrationFact]
+    public async Task BloquearMensagemAlheia_NaoBloqueiaLockDaConversaProprietaria()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario dono = await banco.CriarUsuarioAsync("lock-mensagem-proprietario");
+        Usuario outro = await banco.CriarUsuarioAsync("lock-mensagem-solicitante");
+        ChatConversa conversaDona = new(dono.Id, DateTime.Now);
+        ChatConversa conversaAlheia = new(outro.Id, DateTime.Now);
+        banco.Context.ChatConversas.AddRange(conversaDona, conversaAlheia);
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+        ChatMensagem mensagem = new(conversaDona.Id, "assistant", "rascunho", "Conteúdo privado.", DateTime.Now);
+        banco.Context.ChatMensagens.Add(mensagem);
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+
+        await using var transacaoAlheia = await banco.Context.Database.BeginTransactionAsync(TestCancellationToken);
+        IChatConcurrencyLockService locks = new ChatConcurrencyLockService(banco.Context);
+        ChatMensagem? tentativaAlheia = await locks.BloquearMensagemAsync(
+            conversaAlheia.Id,
+            mensagem.Id,
+            TestCancellationToken);
+        Assert.Null(tentativaAlheia);
+
+        await using SqlConnection conexaoDona = new(banco.ConnectionString);
+        await conexaoDona.OpenAsync(TestCancellationToken);
+        await using SqlCommand comando = conexaoDona.CreateCommand();
+        comando.CommandTimeout = 3;
+        comando.CommandText = "SELECT TOP (1) 1 FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = @mensagemId AND ConversaId = @conversaId";
+        comando.Parameters.AddWithValue("@mensagemId", mensagem.Id);
+        comando.Parameters.AddWithValue("@conversaId", conversaDona.Id);
+
+        object? resultado = await comando.ExecuteScalarAsync(TestCancellationToken);
+
+        Assert.NotNull(resultado);
+        await transacaoAlheia.RollbackAsync(TestCancellationToken);
+    }
+
+    [ChatIntegrationFact]
     public async Task FalhaDoOllamaMantemMensagemENaoGravaDespesa()
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
@@ -792,6 +828,8 @@ public sealed class ChatAssistenteIntegracaoTestes
         }
 
         public PersonalHubContext Context { get; }
+        public string ConnectionString =>
+            new SqlConnectionStringBuilder(_connectionStringMaster) { InitialCatalog = _nomeBanco }.ConnectionString;
 
         public static async Task<BancoTeste> CriarAsync()
         {

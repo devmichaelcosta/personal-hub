@@ -33,6 +33,7 @@
         loadingOlder: false,
         historyTask: null,
         historyLoadPromise: null,
+        activeSendPromise: null,
         temMaisAntigas: false,
         idMaisAntigo: null,
         requestId: null,
@@ -545,6 +546,9 @@
     }
 
     async function carregarHistorico(antesDoId = null, reiniciar = false) {
+        if (reiniciar && state.activeSendPromise)
+            await state.activeSendPromise;
+
         if (state.loadingOlder) {
             if (!reiniciar && antesDoId !== null) return;
             const carregamentoAtual = state.historyTask;
@@ -720,6 +724,10 @@
         formData.append("mensagem", texto);
         if (arquivo) formData.append("imagem", arquivo);
 
+        let concluirEnvio;
+        const envioAtivo = new Promise(resolve => { concluirEnvio = resolve; });
+        state.activeSendPromise = envioAtivo;
+
         try {
             const response = await fetch(widget.dataset.sendUrl, {
                 method: "POST",
@@ -778,6 +786,9 @@
             state.abortController = null;
             atualizarEstadoEnvio(false);
             if (!panel.hidden) input.focus();
+            if (state.activeSendPromise === envioAtivo)
+                state.activeSendPromise = null;
+            concluirEnvio();
         }
     }
 

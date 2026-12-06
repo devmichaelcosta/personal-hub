@@ -29,10 +29,21 @@ public sealed class ChatConcurrencyLockService : IChatConcurrencyLockService
             .SingleAsync(cancellationToken);
     }
 
-    public Task<ChatMensagem?> BloquearMensagemAsync(int conversaId, int mensagemId, CancellationToken cancellationToken) =>
-        _context.ChatMensagens
+    public async Task<ChatMensagem?> BloquearMensagemAsync(
+        int conversaId,
+        int mensagemId,
+        CancellationToken cancellationToken)
+    {
+        bool pertenceAConversa = await _context.ChatMensagens
+            .AsNoTracking()
+            .AnyAsync(mensagem => mensagem.Id == mensagemId && mensagem.ConversaId == conversaId, cancellationToken);
+        if (!pertenceAConversa)
+            return null;
+
+        return await _context.ChatMensagens
             .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId} AND ConversaId = {conversaId}")
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
     public Task<Despesa?> BloquearDespesaAsync(int despesaId, CancellationToken cancellationToken) =>
         _context.Despesas
