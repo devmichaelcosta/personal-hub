@@ -218,7 +218,7 @@ public sealed class ChatAssistenteService
             .SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
         ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+            : await _lockService.BloquearMensagemAsync(conversa.Id, mensagemId, cancellationToken);
         ChatMensagem? mensagemRascunho = mensagemBloqueada != null &&
             conversa != null &&
             mensagemBloqueada.ConversaId == conversa.Id &&
@@ -355,7 +355,7 @@ public sealed class ChatAssistenteService
             .SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
         ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+            : await _lockService.BloquearMensagemAsync(conversa.Id, mensagemId, cancellationToken);
         ChatMensagem? mensagemRascunho = mensagemBloqueada != null &&
             conversa != null &&
             mensagemBloqueada.ConversaId == conversa.Id &&
@@ -724,7 +724,7 @@ public sealed class ChatAssistenteService
         ChatConversa? conversa = await _context.ChatConversas.SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
         ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+            : await _lockService.BloquearMensagemAsync(conversa.Id, mensagemId, cancellationToken);
         ChatMensagem? mensagemEdicao = mensagemBloqueada != null &&
             conversa != null &&
             mensagemBloqueada.ConversaId == conversa.Id &&

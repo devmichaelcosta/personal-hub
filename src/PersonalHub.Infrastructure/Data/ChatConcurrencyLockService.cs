@@ -6,7 +6,7 @@ namespace PersonalHub.Infrastructure.Data;
 public interface IChatConcurrencyLockService
 {
     Task BloquearConversaAsync(int conversaId, CancellationToken cancellationToken);
-    Task<ChatMensagem?> BloquearMensagemAsync(int mensagemId, CancellationToken cancellationToken);
+    Task<ChatMensagem?> BloquearMensagemAsync(int conversaId, int mensagemId, CancellationToken cancellationToken);
     Task<Despesa?> BloquearDespesaAsync(int despesaId, CancellationToken cancellationToken);
     Task<List<Parcela>> BloquearParcelasAsync(int despesaId, CancellationToken cancellationToken);
     Task<List<OcorrenciaDespesaRecorrente>> BloquearOcorrenciasAsync(int despesaId, CancellationToken cancellationToken);
@@ -29,9 +29,9 @@ public sealed class ChatConcurrencyLockService : IChatConcurrencyLockService
             .SingleAsync(cancellationToken);
     }
 
-    public Task<ChatMensagem?> BloquearMensagemAsync(int mensagemId, CancellationToken cancellationToken) =>
+    public Task<ChatMensagem?> BloquearMensagemAsync(int conversaId, int mensagemId, CancellationToken cancellationToken) =>
         _context.ChatMensagens
-            .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId}")
+            .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId} AND ConversaId = {conversaId}")
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<Despesa?> BloquearDespesaAsync(int despesaId, CancellationToken cancellationToken) =>

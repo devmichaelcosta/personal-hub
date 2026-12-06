@@ -32,6 +32,7 @@
         historyLoaded: false,
         loadingOlder: false,
         historyTask: null,
+        historyLoadPromise: null,
         temMaisAntigas: false,
         idMaisAntigo: null,
         requestId: null,
@@ -52,10 +53,34 @@
             // O estado do painel continua funcional mesmo quando o navegador bloqueia o armazenamento local.
         }
 
-        if (open && !state.historyLoaded) carregarHistorico();
+        if (open && !state.historyLoaded) iniciarCarregamentoHistorico();
         if (open && focusComposer) input.focus();
         if (!open && restoreFocus) launcher.focus();
     };
+
+    function iniciarCarregamentoHistorico(antesDoId = null, reiniciar = false) {
+        if (state.historyLoadPromise) {
+            if (!reiniciar) return state.historyLoadPromise;
+            const anterior = state.historyLoadPromise;
+            let carregamento;
+            carregamento = anterior
+                .then(() => carregarHistorico(antesDoId, reiniciar))
+                .finally(() => {
+                    if (state.historyLoadPromise === carregamento)
+                        state.historyLoadPromise = null;
+                });
+            state.historyLoadPromise = carregamento;
+            return carregamento;
+        }
+
+        let carregamento;
+        carregamento = carregarHistorico(antesDoId, reiniciar).finally(() => {
+            if (state.historyLoadPromise === carregamento)
+                state.historyLoadPromise = null;
+        });
+        state.historyLoadPromise = carregamento;
+        return carregamento;
+    }
 
     function criarRequestId() {
         if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -375,7 +400,7 @@
             const response = await fetch(widget.dataset.confirmEditUrl, { method: "POST", body: formData, credentials: "same-origin" });
             const result = await response.json();
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível atualizar a despesa.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Despesa atualizada.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -408,7 +433,7 @@
                 return;
             }
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível confirmar o lançamento.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Despesa cadastrada.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -458,7 +483,7 @@
                 return;
             }
             if (!response.ok || !result.sucesso) throw new Error(result.mensagem || "Não foi possível confirmar todas as despesas.");
-            await carregarHistorico();
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Todas as despesas foram cadastradas.");
         } catch (error) {
             adicionarMensagemAssistente(String(error.message ?? error));
@@ -577,7 +602,7 @@
 
     async function carregarMensagensAntigas() {
         if (state.idMaisAntigo === null || !state.temMaisAntigas) return;
-        await carregarHistorico(state.idMaisAntigo);
+        await iniciarCarregamentoHistorico(state.idMaisAntigo);
     }
 
     function mostrarIndicadorPensando() {
@@ -647,6 +672,17 @@
     async function enviarMensagem(event) {
         event.preventDefault();
         if (state.busy) return;
+        if (state.historyLoadPromise)
+            await state.historyLoadPromise;
+        if (!state.historyLoaded) {
+            await iniciarCarregamentoHistorico();
+            if (!state.historyLoaded) {
+                definirStatus("Não foi possível carregar o histórico. Reabra o chat e tente novamente.");
+                return;
+            }
+        }
+        if (state.busy) return;
+
         const texto = input.value.trim();
         const arquivo = imageInput.files?.[0];
         if (!texto && !arquivo) return;
@@ -693,8 +729,20 @@
             });
             const result = await response.json().catch(() => null);
             messages.querySelector('[data-thinking="true"]')?.remove();
-            if (!response.ok || !result?.sucesso)
+            if (!response.ok || !result?.sucesso) {
+                const rejeicaoDefinitiva = result?.sucesso === false ||
+                    (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429);
+                if (rejeicaoDefinitiva) {
+                    state.pendingUserMessage?.remove();
+                    state.pendingUserMessage = null;
+                    adicionarMensagemAssistente(
+                        result?.mensagem || `O servidor rejeitou a solicitação (HTTP ${response.status}).`);
+                    messages.lastElementChild?.classList.add("chat-transient-error");
+                    definirStatus("A solicitação foi rejeitada. Corrija os dados e tente novamente.");
+                    return;
+                }
                 throw new Error(result?.mensagem || `Não foi possível concluir o envio (HTTP ${response.status}).`);
+            }
 
             const falhaRecuperavel = result.resposta?.tipo === "erro";
             if (result.resposta) renderizarMensagem(result.resposta, falhaRecuperavel);
@@ -750,7 +798,7 @@
             state.pendingUserMessage = null;
             state.historyLoaded = false;
             limparAnexo();
-            await carregarHistorico(null, true);
+            await iniciarCarregamentoHistorico(null, true);
             definirStatus("Histórico limpo.");
         } catch (error) {
             definirStatus(String(error.message ?? error));

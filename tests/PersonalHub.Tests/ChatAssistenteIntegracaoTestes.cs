@@ -645,6 +645,38 @@ public sealed class ChatAssistenteIntegracaoTestes
     }
 
     [ChatIntegrationFact]
+    public async Task BloquearMensagem_FiltraPelaConversaSolicitante()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario dono = await banco.CriarUsuarioAsync("lock-mensagem-dono");
+        Usuario outro = await banco.CriarUsuarioAsync("lock-mensagem-outro");
+        ChatConversa conversaDona = new(dono.Id, DateTime.Now);
+        ChatConversa conversaAlheia = new(outro.Id, DateTime.Now);
+        banco.Context.ChatConversas.AddRange(conversaDona, conversaAlheia);
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+
+        ChatMensagem mensagem = new(conversaDona.Id, "assistant", "rascunho", "Conteúdo privado.", DateTime.Now);
+        banco.Context.ChatMensagens.Add(mensagem);
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+
+        IChatConcurrencyLockService locks = new ChatConcurrencyLockService(banco.Context);
+        await using var transacao = await banco.Context.Database.BeginTransactionAsync(TestCancellationToken);
+
+        ChatMensagem? tentativaAlheia = await locks.BloquearMensagemAsync(
+            conversaAlheia.Id,
+            mensagem.Id,
+            TestCancellationToken);
+        ChatMensagem? tentativaDona = await locks.BloquearMensagemAsync(
+            conversaDona.Id,
+            mensagem.Id,
+            TestCancellationToken);
+
+        Assert.Null(tentativaAlheia);
+        Assert.NotNull(tentativaDona);
+        await transacao.RollbackAsync(TestCancellationToken);
+    }
+
+    [ChatIntegrationFact]
     public async Task FalhaDoOllamaMantemMensagemENaoGravaDespesa()
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
