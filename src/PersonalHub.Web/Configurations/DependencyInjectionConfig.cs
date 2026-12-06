@@ -1,5 +1,6 @@
 using PersonalHub.Web.Filters;
 using PersonalHub.Web.Services.Chat;
+using PersonalHub.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc.DataAnnotations;
 
 namespace PersonalHub.Web.Configurations
@@ -13,6 +14,7 @@ namespace PersonalHub.Web.Configurations
             {
                 client.Timeout = TimeSpan.FromMinutes(3);
             });
+            services.AddScoped<IChatConcurrencyLockService, ChatConcurrencyLockService>();
             services.AddScoped<ChatAssistenteService>();
 
 

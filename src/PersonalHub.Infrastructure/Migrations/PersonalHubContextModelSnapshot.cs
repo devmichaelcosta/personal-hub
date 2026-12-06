@@ -177,6 +177,9 @@ namespace PersonalHub.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -185,6 +188,10 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConversaId", "CriadaEm");
+
+                    b.HasIndex("ConversaId", "RequestId", "Papel")
+                        .IsUnique()
+                        .HasFilter("[RequestId] IS NOT NULL");
 
                     b.ToTable("ChatMensagens", (string)null);
                 });
