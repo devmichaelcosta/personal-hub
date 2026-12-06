@@ -38,7 +38,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         banco.Context.Despesas.Add(despesa);
         await banco.Context.SaveChangesAsync(TestCancellationToken);
 
-        ChatAssistenteService service = new(
+        ChatAssistenteService service = CriarChatAssistenteService(
             banco.Context,
             new OllamaFake(new HttpRequestException("O parser determinístico não deve chamar o Ollama.")));
         ChatRespostaDto resposta = await service.EnviarAsync(
@@ -94,7 +94,7 @@ public sealed class ChatAssistenteIntegracaoTestes
                 Fim = new DateOnly(2026, 11, 30)
             }
         };
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(interpretacao));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(interpretacao));
 
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
@@ -128,7 +128,7 @@ public sealed class ChatAssistenteIntegracaoTestes
             new Despesa(0, "Compra do mês anterior", 1, 900m, string.Empty, primeiroDiaMesAtual.AddDays(-1), new List<string> { usuario.Id }, new List<Tag>()));
         await banco.Context.SaveChangesAsync(TestCancellationToken);
 
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(new HttpRequestException("A consulta determinística não deve chamar o Ollama.")));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(new HttpRequestException("A consulta determinística não deve chamar o Ollama.")));
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
             "Preciso que me informe o total de gastos do mes atual.",
@@ -156,7 +156,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         banco.Context.Despesas.AddRange(vencida, paga);
         await banco.Context.SaveChangesAsync(TestCancellationToken);
 
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(new HttpRequestException("A consulta determinística não deve chamar o Ollama.")));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(new HttpRequestException("A consulta determinística não deve chamar o Ollama.")));
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
             "Mostre as despesas em aberto do mês passado.",
@@ -212,7 +212,7 @@ public sealed class ChatAssistenteIntegracaoTestes
                 AgruparPor = agruparPor
             }
         };
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(interpretacao));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(interpretacao));
 
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
@@ -225,6 +225,115 @@ public sealed class ChatAssistenteIntegracaoTestes
         Assert.Equal("texto", resposta.Resposta!.Tipo);
         Assert.Contains(filtroInvalido, resposta.Resposta.Conteudo, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await banco.Context.OcorrenciasDespesasRecorrentes.ToListAsync(TestCancellationToken));
+    }
+
+    [ChatIntegrationTheory]
+    [InlineData("inicio_depois_do_fim")]
+    [InlineData("comparacao_incompleta")]
+    [InlineData("comparacao_inicio_depois_do_fim")]
+    [InlineData("periodo_principal_maior_que_dez_anos")]
+    [InlineData("periodo_comparacao_maior_que_dez_anos")]
+    public async Task ConsultaComPeriodoInvalido_PedeEsclarecimentoSemCriarOcorrencias(string caso)
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync($"periodo-invalido-{caso}");
+        CadastroDespesaViewModel cadastro = new()
+        {
+            Titulo = "Recorrência para validação do período",
+            Descritivo = string.Empty,
+            QtdParcelas = 1,
+            ValorParcela = 25m,
+            Vencimento = new DateTime(2030, 1, 1),
+            UsuariosEnvolvidos = new List<string> { usuario.Id },
+            Tipo = TipoCadastroDespesa.RecorrenteMensal
+        };
+        Despesa recorrente = Despesa.CriarRecorrente(cadastro);
+        banco.Context.Despesas.Add(recorrente);
+        await banco.Context.SaveChangesAsync(TestCancellationToken);
+
+        ChatConsultaIntent consulta = caso switch
+        {
+            "inicio_depois_do_fim" => new ChatConsultaIntent
+            {
+                Inicio = new DateOnly(2030, 3, 1),
+                Fim = new DateOnly(2030, 2, 28)
+            },
+            "comparacao_incompleta" => new ChatConsultaIntent
+            {
+                Inicio = new DateOnly(2030, 2, 1),
+                Fim = new DateOnly(2030, 2, 28),
+                InicioComparacao = new DateOnly(2030, 3, 1)
+            },
+            "comparacao_inicio_depois_do_fim" => new ChatConsultaIntent
+            {
+                Inicio = new DateOnly(2030, 2, 1),
+                Fim = new DateOnly(2030, 2, 28),
+                InicioComparacao = new DateOnly(2030, 3, 1),
+                FimComparacao = new DateOnly(2030, 2, 28)
+            },
+            "periodo_principal_maior_que_dez_anos" => new ChatConsultaIntent
+            {
+                Inicio = new DateOnly(2030, 1, 1),
+                Fim = new DateOnly(2040, 1, 2)
+            },
+            "periodo_comparacao_maior_que_dez_anos" => new ChatConsultaIntent
+            {
+                Inicio = new DateOnly(2030, 2, 1),
+                Fim = new DateOnly(2030, 2, 28),
+                InicioComparacao = new DateOnly(2020, 1, 1),
+                FimComparacao = new DateOnly(2030, 1, 2)
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(caso), caso, "Caso de período inválido desconhecido.")
+        };
+        string esclarecimentoEsperado = caso switch
+        {
+            "inicio_depois_do_fim" => "depois do fim",
+            "comparacao_incompleta" or "comparacao_inicio_depois_do_fim" => "duas datas do período de comparação",
+            _ => "no máximo dez anos"
+        };
+        ChatAssistenteService service = CriarChatAssistenteService(
+            banco.Context,
+            new OllamaFake(new ChatInterpretacao { Acao = "consulta", Consulta = consulta }));
+
+        ChatRespostaDto resposta = await service.EnviarAsync(
+            usuario.Id,
+            "Use os parâmetros de período enviados.",
+            null,
+            null,
+            TestCancellationToken);
+
+        Assert.True(resposta.Sucesso);
+        Assert.Equal("texto", resposta.Resposta!.Tipo);
+        Assert.Contains(esclarecimentoEsperado, resposta.Resposta.Conteudo, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await banco.Context.OcorrenciasDespesasRecorrentes
+            .Where(item => item.DespesaId == recorrente.Id)
+            .ToListAsync(TestCancellationToken));
+    }
+
+    [ChatIntegrationFact]
+    public async Task ConsultaPermitePeriodoExatamenteDeDezAnos()
+    {
+        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        Usuario usuario = await banco.CriarUsuarioAsync("periodo-limite-dez-anos");
+        ChatConsultaIntent consulta = new()
+        {
+            Inicio = new DateOnly(2030, 1, 1),
+            Fim = new DateOnly(2040, 1, 1)
+        };
+        ChatAssistenteService service = CriarChatAssistenteService(
+            banco.Context,
+            new OllamaFake(new ChatInterpretacao { Acao = "consulta", Consulta = consulta }));
+
+        ChatRespostaDto resposta = await service.EnviarAsync(
+            usuario.Id,
+            "Use os parâmetros do período de dez anos.",
+            null,
+            null,
+            TestCancellationToken);
+
+        Assert.True(resposta.Sucesso);
+        ChatPayloadConsulta payload = Assert.IsType<ChatPayloadConsulta>(resposta.Resposta!.Consulta);
+        Assert.Equal("01/01/2030 a 01/01/2040", payload.Periodo);
     }
 
     [ChatIntegrationFact]
@@ -245,7 +354,7 @@ public sealed class ChatAssistenteIntegracaoTestes
                 DateTime.Today.AddMinutes(indice)));
         }
         await banco.Context.SaveChangesAsync(TestCancellationToken);
-        ChatAssistenteService service = new(
+        ChatAssistenteService service = CriarChatAssistenteService(
             banco.Context,
             new OllamaFake(new HttpRequestException("O histórico não deve chamar o Ollama.")));
 
@@ -298,7 +407,7 @@ public sealed class ChatAssistenteIntegracaoTestes
                 AgruparPor = "tag"
             }
         };
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(interpretacao));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(interpretacao));
 
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
@@ -321,7 +430,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("envio-idempotente");
-        ChatAssistenteService service = new(
+        ChatAssistenteService service = CriarChatAssistenteService(
             banco.Context,
             new OllamaFake(new ChatInterpretacao { Acao = "conversa", Mensagem = "Resposta idempotente." }));
         Guid requestId = Guid.NewGuid();
@@ -353,7 +462,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("envio-recuperavel");
         Guid requestId = Guid.NewGuid();
-        ChatAssistenteService indisponivel = new(
+        ChatAssistenteService indisponivel = CriarChatAssistenteService(
             banco.Context,
             new OllamaFake(new HttpRequestException("Ollama indisponível.")));
         ChatRespostaDto falha = await indisponivel.EnviarAsync(
@@ -363,7 +472,7 @@ public sealed class ChatAssistenteIntegracaoTestes
             null,
             requestId,
             TestCancellationToken);
-        ChatAssistenteService disponivel = new(
+        ChatAssistenteService disponivel = CriarChatAssistenteService(
             banco.Context,
             new OllamaFake(new ChatInterpretacao { Acao = "conversa", Mensagem = "Pedido processado." }));
 
@@ -392,7 +501,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("envio-cancelado");
         OllamaBloqueante ollama = new();
-        ChatAssistenteService service = new(banco.Context, ollama);
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, ollama);
         Guid requestId = Guid.NewGuid();
         using CancellationTokenSource cancellation = new();
 
@@ -437,7 +546,7 @@ public sealed class ChatAssistenteIntegracaoTestes
                 Fim = new DateOnly(2026, 2, 28)
             }
         };
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(interpretacao));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(interpretacao));
 
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
@@ -459,7 +568,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("lote-invalido");
-        ChatAssistenteService service = new(banco.Context, CriarOllamaComDoisRascunhos());
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
         ChatRespostaDto preparado = await service.EnviarAsync(
             usuario.Id,
             "Prepare dois lançamentos de teste.",
@@ -487,7 +596,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("lote-valido");
-        ChatAssistenteService service = new(banco.Context, CriarOllamaComDoisRascunhos());
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
         ChatRespostaDto preparado = await service.EnviarAsync(
             usuario.Id,
             "Prepare dois lançamentos de teste.",
@@ -513,7 +622,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario dono = await banco.CriarUsuarioAsync("historico-dono");
         Usuario outro = await banco.CriarUsuarioAsync("historico-outro");
-        ChatAssistenteService service = new(banco.Context, CriarOllamaComDoisRascunhos());
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
         ChatRespostaDto preparado = await service.EnviarAsync(
             dono.Id,
             "Prepare dois lançamentos de teste.",
@@ -540,7 +649,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     {
         await using BancoTeste banco = await BancoTeste.CriarAsync();
         Usuario usuario = await banco.CriarUsuarioAsync("ollama-indisponivel");
-        ChatAssistenteService service = new(banco.Context, new OllamaFake(new HttpRequestException("Ollama indisponível.")));
+        ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(new HttpRequestException("Ollama indisponível.")));
 
         ChatRespostaDto resposta = await service.EnviarAsync(
             usuario.Id,
@@ -555,6 +664,11 @@ public sealed class ChatAssistenteIntegracaoTestes
         Assert.Contains(historico.Mensagens, mensagem => mensagem.Papel == "user" && mensagem.Conteudo.Contains("despesa de teste", StringComparison.Ordinal));
         Assert.Empty(await banco.Context.Despesas.ToListAsync(TestCancellationToken));
     }
+
+    private static ChatAssistenteService CriarChatAssistenteService(
+        PersonalHubContext context,
+        IChatOllamaClient ollama) =>
+        new(context, ollama, new ChatConcurrencyLockService(context));
 
     private static OllamaFake CriarOllamaComDoisRascunhos() => new(new ChatInterpretacao
     {

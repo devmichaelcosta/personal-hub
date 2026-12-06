@@ -4677,7 +4677,8 @@ body {
     }
 
     .chat-panel,
-    .chat-launcher {
+    .chat-launcher,
+    .chat-confirm-dialog {
         pointer-events: auto;
     }
 

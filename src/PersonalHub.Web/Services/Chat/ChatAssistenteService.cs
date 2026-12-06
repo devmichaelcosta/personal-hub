@@ -17,12 +17,17 @@ public sealed class ChatAssistenteService
     private const int TamanhoPaginaHistorico = 50;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly PersonalHubContext _context;
+    private readonly IChatConcurrencyLockService _lockService;
     private readonly IChatOllamaClient _ollama;
 
-    public ChatAssistenteService(PersonalHubContext context, IChatOllamaClient ollama)
+    public ChatAssistenteService(
+        PersonalHubContext context,
+        IChatOllamaClient ollama,
+        IChatConcurrencyLockService lockService)
     {
         _context = context;
         _ollama = ollama;
+        _lockService = lockService;
     }
 
     public Task<ChatCarregamentoDto> CarregarAsync(string usuarioId, CancellationToken cancellationToken) =>
@@ -78,9 +83,7 @@ public sealed class ChatAssistenteService
 
         ChatConversa conversa = await ObterConversaAsync(usuarioId, cancellationToken);
         await using var transacao = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
-        await _context.ChatConversas
-            .FromSqlInterpolated($"SELECT * FROM ChatConversas WITH (UPDLOCK, HOLDLOCK) WHERE Id = {conversa.Id}")
-            .SingleAsync(cancellationToken);
+        await _lockService.BloquearConversaAsync(conversa.Id, cancellationToken);
 
         string textoParaModelo = texto.Length > 0 ? texto : "Leia a imagem anexada e prepare rascunhos de despesas para revisão.";
         string textoHistorico = texto.Length > 0 ? texto : "[Imagem anexada para extração de despesas]";
@@ -213,13 +216,16 @@ public sealed class ChatAssistenteService
         await using var transacao = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         ChatConversa? conversa = await _context.ChatConversas
             .SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
-        ChatMensagem? mensagemRascunho = conversa == null
+        ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _context.ChatMensagens
-                .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId}")
-                .SingleOrDefaultAsync(
-                item => item.ConversaId == conversa.Id && item.Papel == "assistant" && item.Tipo == "rascunho",
-                cancellationToken);
+            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+        ChatMensagem? mensagemRascunho = mensagemBloqueada != null &&
+            conversa != null &&
+            mensagemBloqueada.ConversaId == conversa.Id &&
+            mensagemBloqueada.Papel == "assistant" &&
+            mensagemBloqueada.Tipo == "rascunho"
+                ? mensagemBloqueada
+                : null;
 
         if (mensagemRascunho?.DadosJson == null)
             return new ChatRespostaDto(false, "Este rascunho não está disponível para sua conta.", null, "rascunho_nao_encontrado");
@@ -347,13 +353,16 @@ public sealed class ChatAssistenteService
         await using var transacao = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         ChatConversa? conversa = await _context.ChatConversas
             .SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
-        ChatMensagem? mensagemRascunho = conversa == null
+        ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _context.ChatMensagens
-                .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId}")
-                .SingleOrDefaultAsync(
-                    item => item.ConversaId == conversa.Id && item.Papel == "assistant" && item.Tipo == "rascunho",
-                    cancellationToken);
+            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+        ChatMensagem? mensagemRascunho = mensagemBloqueada != null &&
+            conversa != null &&
+            mensagemBloqueada.ConversaId == conversa.Id &&
+            mensagemBloqueada.Papel == "assistant" &&
+            mensagemBloqueada.Tipo == "rascunho"
+                ? mensagemBloqueada
+                : null;
 
         if (mensagemRascunho?.DadosJson == null)
             return new ChatRespostaDto(false, "Este rascunho não está disponível para sua conta.", null, "rascunho_nao_encontrado");
@@ -713,11 +722,16 @@ public sealed class ChatAssistenteService
     {
         await using var transacao = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         ChatConversa? conversa = await _context.ChatConversas.SingleOrDefaultAsync(item => item.UsuarioId == usuarioId, cancellationToken);
-        ChatMensagem? mensagemEdicao = conversa == null
+        ChatMensagem? mensagemBloqueada = conversa == null
             ? null
-            : await _context.ChatMensagens
-                .FromSqlInterpolated($"SELECT * FROM ChatMensagens WITH (UPDLOCK, HOLDLOCK) WHERE Id = {mensagemId}")
-                .SingleOrDefaultAsync(item => item.ConversaId == conversa.Id && item.Papel == "assistant" && item.Tipo == "edicao", cancellationToken);
+            : await _lockService.BloquearMensagemAsync(mensagemId, cancellationToken);
+        ChatMensagem? mensagemEdicao = mensagemBloqueada != null &&
+            conversa != null &&
+            mensagemBloqueada.ConversaId == conversa.Id &&
+            mensagemBloqueada.Papel == "assistant" &&
+            mensagemBloqueada.Tipo == "edicao"
+                ? mensagemBloqueada
+                : null;
 
         if (mensagemEdicao?.DadosJson == null)
             return new ChatRespostaDto(false, "Esta proposta de edição não está disponível para sua conta.", null, "edicao_nao_encontrada");
@@ -729,20 +743,15 @@ public sealed class ChatAssistenteService
         if (rascunho.Confirmado)
             return new ChatRespostaDto(false, "Esta proposta já foi aplicada.", null, "edicao_ja_confirmada");
 
-        Despesa? despesa = await _context.Despesas
-            .FromSqlInterpolated($"SELECT * FROM Despesas WITH (UPDLOCK, HOLDLOCK) WHERE Id = {rascunho.DespesaId}")
-            .SingleOrDefaultAsync(cancellationToken);
+        Despesa? despesa = await _lockService.BloquearDespesaAsync(rascunho.DespesaId, cancellationToken);
         if (despesa == null)
             return new ChatRespostaDto(false, "A despesa não está mais disponível.", null, "despesa_nao_encontrada");
 
-        despesa.Parcelas = await _context.Parcelas
-            .FromSqlInterpolated($"SELECT * FROM Parcelas WITH (UPDLOCK, HOLDLOCK) WHERE DespesaId = {despesa.Id}")
-            .ToListAsync(cancellationToken);
+        despesa.Parcelas = await _lockService.BloquearParcelasAsync(despesa.Id, cancellationToken);
         await _context.Entry(despesa).Collection(item => item.UsuariosEnvolvidos).LoadAsync(cancellationToken);
         await _context.Entry(despesa).Collection(item => item.TagsDespesas).Query().Include(item => item.Tag).LoadAsync(cancellationToken);
-        List<OcorrenciaDespesaRecorrente> ocorrencias = await _context.OcorrenciasDespesasRecorrentes
-            .FromSqlInterpolated($"SELECT * FROM OcorrenciasDespesasRecorrentes WITH (UPDLOCK, HOLDLOCK) WHERE DespesaId = {despesa.Id}")
-            .ToListAsync(cancellationToken);
+        List<OcorrenciaDespesaRecorrente> ocorrencias =
+            await _lockService.BloquearOcorrenciasAsync(despesa.Id, cancellationToken);
         if (!despesa.UsuariosEnvolvidos.Any(item => item.UsuarioId == usuarioId))
             return new ChatRespostaDto(false, "Esta despesa não está associada à sua conta.", null, "despesa_nao_autorizada");
         if (!string.Equals(ChatEdicaoSnapshot.Assinar(despesa, ocorrencias), rascunho.AssinaturaOriginal, StringComparison.Ordinal))
@@ -822,12 +831,7 @@ public sealed class ChatAssistenteService
             .OrderBy(recurso => recurso, StringComparer.Ordinal)
             .ToList();
 
-        foreach (string recurso in recursos)
-        {
-            await _context.Database.ExecuteSqlInterpolatedAsync(
-                $"DECLARE @resultado int; EXEC @resultado = sp_getapplock @Resource = {recurso}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @resultado < 0 THROW 51001, 'Could not acquire chat expense duplicate lock.', 1;",
-                cancellationToken);
-        }
+        await _lockService.BloquearRecursosAsync(recursos, cancellationToken);
     }
 
     private async Task<bool> ExistePossivelDuplicidadeAsync(
