@@ -1,4 +1,4 @@
-﻿import Tags from "/lib/bootstrap5-tags/tags.min.js";
+import Tags from "/lib/bootstrap5-tags/tags.min.js";
 
 export default class Despesa
 {
@@ -209,6 +209,9 @@ export default class Despesa
         let dados = $("#dashboard-filtros").serialize();
 
         $.get("/Home/ObterDashboardDetails", dados, function (dashboardDetailsHtml) {
+            if ($.fn.DataTable && $.fn.DataTable.isDataTable("#tb-despesas")) {
+                $("#tb-despesas").DataTable().destroy();
+            }
             $("#dashboard-details").html(dashboardDetailsHtml);
             dashboardModulo.iniciarEventos();
 

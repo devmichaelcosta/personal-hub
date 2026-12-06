@@ -101,7 +101,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 - Promovido para P0: evoluir dashboard mensal com totais, despesas em aberto, pagas e vencidas.
 - Concluido: adicionar fluxo mais claro para marcar parcelas como pagas no dashboard.
-- Parcial (issue #4): implementados os ajustes no cadastro de despesas com cartao, estados visuais, acoes em lote do dashboard — incluindo reverter pagamentos — e indicadores responsivos; interface e transicoes exercitadas no Orca e em banco SQL isolado. A validacao em `Despesas-dev` permanece pendente devido ao erro de I/O SQL Server 823; a issue segue aberta. Especificacao em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
+- Parcial (issue #4): implementados os ajustes no cadastro de despesas com cartao, estados visuais, acoes em lote do dashboard - incluindo reverter pagamentos - e indicadores responsivos; a tabela do dashboard usa DataTables com busca, ordenacao e paginacao. Os fluxos de pagar e reverter parcelas e ocorrencias recorrentes passam em testes de integracao num banco LocalDB descartavel, e a interface foi conferida no Orca em temas claro/escuro e largura movel. A validacao em `Despesas-dev` permanece pendente devido ao erro de I/O SQL Server 823; a issue segue aberta. Especificacao em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
 
 ### P3
 

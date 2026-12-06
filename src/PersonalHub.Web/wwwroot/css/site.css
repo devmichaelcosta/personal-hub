@@ -680,27 +680,6 @@ a:hover {
     text-transform: uppercase;
 }
 
-.dashboard-table thead th[data-sort-key] {
-    cursor: pointer;
-    user-select: none;
-}
-
-.dashboard-table thead th[data-sort-key]::after {
-    content: "↕";
-    margin-left: 0.45rem;
-    opacity: 0.45;
-}
-
-.dashboard-table thead th[data-sort-order="asc"]::after {
-    content: "↑";
-    opacity: 1;
-}
-
-.dashboard-table thead th[data-sort-order="desc"]::after {
-    content: "↓";
-    opacity: 1;
-}
-
 .dashboard-widget-clickable {
     cursor: pointer;
 }

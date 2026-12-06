@@ -43,7 +43,7 @@
 <form asp-action="Dashboard" asp-controller="home" method="post" id="dashboard-filtros" class="dashboard-filters">
     <div class="dashboard-filter-grid">
         <div class="filter-search">
-            <label class="form-label" for="Pesquisa">Buscar</label>
+            <label class="form-label" for="Pesquisa">Filtrar despesas</label>
             <div class="input-with-icon">
                 <i class="fa fa-search" aria-hidden="true"></i>
                 <input class="form-control" type="text" id="Pesquisa" name="Pesquisa" value="@Model.Pesquisa"
@@ -176,12 +176,12 @@
                             <tr>
                                 <th style="width:42px"><input type="checkbox" id="selecionar-todas-despesas" aria-label="Selecionar todas as despesas" /></th>
                                 <th style="width:32px"></th>
-                                <th data-sort-key="titulo">DESPESA</th>
-                                <th style="width:260px" data-sort-key="tags">CATEGORIAS / CONTA</th>
-                                <th style="width:150px" data-sort-key="valor">Valor</th>
+                                <th>DESPESA</th>
+                                <th style="width:260px">CATEGORIAS / CONTA</th>
+                                <th style="width:150px">Valor</th>
                                 <th style="width:100px">Status</th>
-                                <th style="width:120px" data-sort-key="data">Data</th>
-                                <th style="width:150px" data-sort-key="usuarios">Usuário</th>
+                                <th style="width:120px">Data</th>
+                                <th style="width:150px">Usuário</th>
                                 <th style="width:92px">Ações</th>
                             </tr>
                         </thead>
@@ -196,7 +196,7 @@
                                                data-parcela-id="@despesa.ParcelaId" data-ocorrencia-id="@despesa.OcorrenciaId">
                                     </td>
                                     <td><span class="status-dot" aria-hidden="true"></span></td>
-                                    <td data-sort-value="@despesa.Titulo.ToLowerInvariant()">
+                                    <td data-order="@despesa.Titulo.ToLowerInvariant()">
                                         <div class="despesa-titulo">@despesa.Titulo</div>
                                         @if (despesa.Cartao)
                                         {
@@ -208,16 +208,16 @@
                                             <span class="badge badge-tag mt-1">Mensal</span>
                                         }
                                     </td>
-                                    <td data-sort-value="@string.Join(" ", despesa.Tags).ToLowerInvariant()">
+                                    <td data-order="@string.Join(" ", despesa.Tags).ToLowerInvariant()">
                                         @foreach (var tag in despesa.Tags)
                                         {
                                             <span class="badge badge-tag me-1">@tag</span>
                                         }
                                     </td>
-                                    <td class="valor-despesa" data-sort-value="@despesa.Valor.ToString(System.Globalization.CultureInfo.InvariantCulture)">@despesa.ValorFormatado</td>
+                                    <td class="valor-despesa" data-order="@despesa.Valor.ToString(System.Globalization.CultureInfo.InvariantCulture)">@despesa.ValorFormatado</td>
                                     <td>@(despesa.Pago ? "Paga" : "Pendente")</td>
-                                    <td class="data-despesa text-nowrap" data-sort-value="@despesa.Vencimento">@despesa.Vencimento</td>
-                                    <td data-sort-value="@string.Join(" ", despesa.AvatarUsuariosEnvolvidos).ToLowerInvariant()">
+                                    <td class="data-despesa text-nowrap" data-order="@(DateTime.ParseExact(despesa.Vencimento, "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture).ToString("yyyyMMdd"))">@despesa.Vencimento</td>
+                                    <td data-order="@string.Join(" ", despesa.AvatarUsuariosEnvolvidos).ToLowerInvariant()">
                                         @foreach (var avatar in despesa.AvatarUsuariosEnvolvidos)
                                         {
                                             <span class="badge badge-usuario me-1">@avatar</span>
