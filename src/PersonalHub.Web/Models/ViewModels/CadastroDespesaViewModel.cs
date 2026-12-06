@@ -1,6 +1,8 @@
 using PersonalHub.Domain.Entidades;
 using PersonalHub.Domain.Enums;
 using PersonalHub.Web.Filters;
+using PersonalHub.Web.ModelBinders;
+using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 
 namespace PersonalHub.Web.Models.ViewModels
@@ -109,6 +111,7 @@ namespace PersonalHub.Web.Models.ViewModels
     public class ItemCartaoCadastroViewModel
     {
         public string Titulo { get; set; } = string.Empty;
+        [ModelBinder(BinderType = typeof(ItemCartaoValorModelBinder))]
         public decimal Valor { get; set; }
         public string UsuarioId { get; set; } = string.Empty;
     }
