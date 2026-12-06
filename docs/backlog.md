@@ -21,6 +21,8 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: remover pacote de scaffolding que trazia vulnerabilidades transitivas no build normal.
 - Concluido: manter o registro do MediatR apontando para handlers de `PersonalHub.Application`.
 - Concluido: revisar e zerar warnings de nullable no build.
+- Concluído: documentar o ciclo de issues e PRs, incluindo fechamento após validação e integração final em `main`.
+- Concluído: definir `C:\dev\worktrees` como local obrigatório para novas worktrees deste projeto.
 
 ### P2
 
