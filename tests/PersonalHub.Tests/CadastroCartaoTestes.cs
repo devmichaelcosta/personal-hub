@@ -1,15 +1,58 @@
 using PersonalHub.Domain.Enums;
 using PersonalHub.Web.Models.ViewModels;
+using PersonalHub.Web.ModelBinders;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Primitives;
 using System.ComponentModel.DataAnnotations;
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Reflection;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace PersonalHub.Tests;
 
 public class CadastroCartaoTestes
 {
+    [Theory]
+    [InlineData("45.75")]
+    [InlineData("45,75")]
+    public async Task BindingDoValorDoItemPreservaCentavosNaCulturaPtBr(string valorEnviado)
+    {
+        CultureInfo cultura = CultureInfo.GetCultureInfo("pt-BR");
+        var form = new FormCollection(new Dictionary<string, StringValues>
+        {
+            ["ItensCartao[0].Valor"] = valorEnviado
+        });
+        var valueProvider = new FormValueProvider(BindingSource.Form, form, cultura);
+        var metadata = new EmptyModelMetadataProvider().GetMetadataForType(typeof(decimal));
+        var contexto = DefaultModelBindingContext.CreateBindingContext(
+            new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()),
+            valueProvider,
+            metadata,
+            bindingInfo: null,
+            modelName: "ItensCartao[0].Valor");
+        var binder = new ItemCartaoValorModelBinder();
+
+        await binder.BindModelAsync(contexto);
+
+        Assert.True(contexto.Result.IsModelSet,
+            $"Valor recebido: {valueProvider.GetValue("ItensCartao[0].Valor").FirstValue ?? "<ausente>"}");
+        Assert.Equal(45.75m, contexto.Result.Model);
+        Assert.Empty(contexto.ModelState.SelectMany(par => par.Value!.Errors));
+        Assert.Equal(
+            typeof(ItemCartaoValorModelBinder),
+            typeof(ItemCartaoCadastroViewModel)
+                .GetProperty(nameof(ItemCartaoCadastroViewModel.Valor))!
+                .GetCustomAttribute<ModelBinderAttribute>()?.BinderType);
+    }
+
     [Fact]
     public void FaturaCartaoAceitaItensComResponsavelEValorPositivo()
     {
