@@ -90,6 +90,40 @@ namespace PersonalHub.Tests
             Assert.All(despesa.Parcelas, parcela => Assert.Equal(100, parcela.Valor));
         }
 
+        [Fact(DisplayName = "Fatura de cartao soma itens e associa responsaveis")]
+        public void Despesa_FaturaCartao_DeveSomarItensEAssociarUsuarios()
+        {
+            var despesa = new Despesa(11, "Fatura", 1, 1, "", new DateTime(2026, 11, 20), new List<string>(), new List<Tag>());
+            despesa.DefinirItensFaturaCartao(new List<ItemFaturaCartao>
+            {
+                new() { Titulo = "Mercado", Valor = 120.50m, UsuarioId = "usuario-1" },
+                new() { Titulo = "Farmacia", Valor = 35.25m, UsuarioId = "usuario-2" }
+            });
+
+            Assert.True(despesa.Cartao);
+            Assert.False(despesa.Recorrente);
+            Assert.Equal(155.75m, despesa.Valor);
+            Assert.Single(despesa.Parcelas);
+            Assert.Equal(155.75m, despesa.Parcelas[0].Valor);
+            Assert.Equal(new[] { "usuario-1", "usuario-2" }, despesa.UsuariosEnvolvidos.Select(u => u.UsuarioId));
+        }
+
+        [Fact(DisplayName = "Edicao de despesa deve preservar o tipo cartao")]
+        [Trait("Categoria", "Despesas")]
+        public void EdicaoDespesaViewModel_Cria_DevePreservarTipoCartao()
+        {
+            var despesa = new Despesa(11, "Fatura", 1, 1, "", new DateTime(2026, 11, 20), new List<string>(), new List<Tag>());
+            despesa.DefinirItensFaturaCartao(new List<ItemFaturaCartao>
+            {
+                new() { Titulo = "Mercado", Valor = 120.50m, UsuarioId = "usuario-1" }
+            });
+
+            var model = EdicaoDespesaViewModel.Criar(despesa);
+
+            Assert.True(model.Cartao);
+            Assert.False(model.Recorrente);
+        }
+
         [Fact(DisplayName = "Nova Despesa Deve Ignorar Usuarios E Tags Duplicados")]
         [Trait("Categoria", "Despesas")]
         public void Despesa_NovaDespesa_DeveIgnorarUsuariosETagsDuplicados()

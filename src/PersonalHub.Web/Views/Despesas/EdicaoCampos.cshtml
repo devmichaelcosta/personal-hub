@@ -4,7 +4,13 @@
 
 <input type="hidden" asp-for="ParcelaId" />
 <input type="hidden" asp-for="OcorrenciaId" />
+<input type="hidden" asp-for="Cartao" />
 <input type="hidden" asp-for="Recorrente" />
+
+<div class="form-group">
+    <label class="control-label" for="TipoDespesa">Tipo de despesa</label>
+    <input id="TipoDespesa" class="form-control campo-calculado" value="@(Model.Cartao ? "Cartão" : Model.Recorrente ? "Recorrente mensal" : "Parcelada")" disabled aria-label="Tipo de despesa" />
+</div>
 
 <div class="form-group">
     <label asp-for="Titulo" class="control-label">Título</label>

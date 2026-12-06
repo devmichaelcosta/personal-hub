@@ -13,6 +13,8 @@ namespace PersonalHub.Web.Models.ViewModels
 
         public int OcorrenciaId { get; set; }
 
+        public bool Cartao { get; set; }
+
         public bool Recorrente { get; set; }
 
         [Required(ErrorMessage = "Informe o campo {0}")]
@@ -53,7 +55,7 @@ namespace PersonalHub.Web.Models.ViewModels
         }
 
         private EdicaoDespesaViewModel(int id, string titulo, string descritivo, decimal valorParcela, 
-                                       int qtdParcelas, DateTime vencimento, bool recorrente,
+                                       int qtdParcelas, DateTime vencimento, bool cartao, bool recorrente,
                                        List<string> usuariosEnvolvidos,List<TagDespesa> tagsDespesas)
         { 
             this.Id = id;
@@ -63,6 +65,7 @@ namespace PersonalHub.Web.Models.ViewModels
             this.Descritivo = descritivo;
             this.Titulo = titulo;
             this.Vencimento = vencimento;
+            this.Cartao = cartao;
             this.UsuariosEnvolvidos = usuariosEnvolvidos;
             
             this.Tags = tagsDespesas != null
@@ -85,8 +88,9 @@ namespace PersonalHub.Web.Models.ViewModels
                 despesa.Recorrente
                     ? despesa.Valor.GetValueOrDefault()
                     : despesa.Valor.GetValueOrDefault() / despesa.QtdParcelas.GetValueOrDefault(1),
-                despesa.QtdParcelas ?? 0, 
+                despesa.QtdParcelas ?? 0,
                 despesa.Vencimento,
+                despesa.Cartao,
                 despesa.Recorrente,
                 despesa.UsuariosEnvolvidos.Select(e => e.UsuarioId).ToList() ?? new List<string>(),
                 despesa.TagsDespesas

@@ -4,14 +4,13 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using PersonalHub.Domain.Entidades;
 using PersonalHub.Domain.Enums;
 using PersonalHub.Infrastructure.Data;
 using PersonalHub.Web.Models.ViewModels;
 using PersonalHub.Web.Services.Chat;
-using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace PersonalHub.Tests;
@@ -24,7 +23,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task PedidoOriginalDeEdicaoEncontraDespesaPorTituloAtualEPreparaAlteracoes()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("edicao-titulo-atual");
         Despesa despesa = new(
             0,
@@ -61,7 +60,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConsultaRetornaSomenteDespesasDoUsuarioECalculaRateioCompartilhado()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("dono");
         Usuario outro = await banco.CriarUsuarioAsync("outro");
 
@@ -116,7 +115,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task PerguntaOriginalDeTotalMensalConsultaBancoERetornaTotalEParteDoUsuario()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("total-mensal-original");
         Usuario outro = await banco.CriarUsuarioAsync("total-mensal-compartilhado");
         DateTime primeiroDiaMesAtual = new(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -147,7 +146,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConsultaEmAbertoIncluiDespesasVencidasNaoPagasEDesconsideraPagas()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("em-aberto");
         DateTime inicioMesAnterior = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1);
         Despesa vencida = new(0, "Conta vencida em aberto", 1, 35m, string.Empty, inicioMesAnterior, new List<string> { usuario.Id }, new List<Tag>());
@@ -180,7 +179,7 @@ public sealed class ChatAssistenteIntegracaoTestes
         string agruparPor,
         string filtroInvalido)
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync($"filtro-invalido-{situacao}-{agruparPor}");
         DateTime inicioMesAtual = new(DateTime.Today.Year, DateTime.Today.Month, 1);
         CadastroDespesaViewModel cadastro = new()
@@ -235,7 +234,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [InlineData("periodo_comparacao_maior_que_dez_anos")]
     public async Task ConsultaComPeriodoInvalido_PedeEsclarecimentoSemCriarOcorrencias(string caso)
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync($"periodo-invalido-{caso}");
         CadastroDespesaViewModel cadastro = new()
         {
@@ -313,7 +312,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConsultaPermitePeriodoExatamenteDeDezAnos()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("periodo-limite-dez-anos");
         ChatConsultaIntent consulta = new()
         {
@@ -339,7 +338,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task CarregarHistorico_PaginaMensagensRecentesEPermiteBuscarAntigasApenasDaPropriaConversa()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("historico-paginado");
         Usuario outro = await banco.CriarUsuarioAsync("historico-paginado-outro");
         ChatConversa conversa = new(usuario.Id, DateTime.Now);
@@ -382,7 +381,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConsultaAgrupaPorTagEComparaOsTotaisDosPeriodos()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("relatorio-tag");
         Tag tag = new("Mercado");
         banco.Context.Tags.Add(tag);
@@ -431,7 +430,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task RepetirEnvioComMesmoIdentificador_RetornaRespostaExistenteSemDuplicarMensagens()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("envio-idempotente");
         ChatAssistenteService service = CriarChatAssistenteService(
             banco.Context,
@@ -462,7 +461,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task RepetirEnvioDepoisDeFalhaDoOllama_ReprocessaSemDuplicarMensagemDoUsuario()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("envio-recuperavel");
         Guid requestId = Guid.NewGuid();
         ChatAssistenteService indisponivel = CriarChatAssistenteService(
@@ -501,7 +500,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task CancelarInterpretacao_RolaDeVoltaMensagemParcialEPermiteTentarNovamente()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("envio-cancelado");
         OllamaBloqueante ollama = new();
         ChatAssistenteService service = CriarChatAssistenteService(banco.Context, ollama);
@@ -525,7 +524,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConsultaIncluiOcorrenciaRecorrenteFuturaNoPeriodo()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("recorrencia-futura");
         CadastroDespesaViewModel cadastro = new()
         {
@@ -569,7 +568,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConfirmacaoEmLoteInvalidaNaoGravaNenhumaDespesa()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("lote-invalido");
         ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
         ChatRespostaDto preparado = await service.EnviarAsync(
@@ -597,7 +596,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task ConfirmacaoEmLoteValidaGravaTodosOsItensEAtualizaRascunho()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("lote-valido");
         ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
         ChatRespostaDto preparado = await service.EnviarAsync(
@@ -622,7 +621,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task OutroUsuarioNaoLeHistoricoNemConfirmaRascunhoAlheio()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario dono = await banco.CriarUsuarioAsync("historico-dono");
         Usuario outro = await banco.CriarUsuarioAsync("historico-outro");
         ChatAssistenteService service = CriarChatAssistenteService(banco.Context, CriarOllamaComDoisRascunhos());
@@ -650,7 +649,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task BloquearMensagem_FiltraPelaConversaSolicitante()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario dono = await banco.CriarUsuarioAsync("lock-mensagem-dono");
         Usuario outro = await banco.CriarUsuarioAsync("lock-mensagem-outro");
         ChatConversa conversaDona = new(dono.Id, DateTime.Now);
@@ -682,7 +681,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task BloquearMensagemAlheia_NaoBloqueiaLockDaConversaProprietaria()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario dono = await banco.CriarUsuarioAsync("lock-mensagem-proprietario");
         Usuario outro = await banco.CriarUsuarioAsync("lock-mensagem-solicitante");
         ChatConversa conversaDona = new(dono.Id, DateTime.Now);
@@ -718,7 +717,7 @@ public sealed class ChatAssistenteIntegracaoTestes
     [ChatIntegrationFact]
     public async Task FalhaDoOllamaMantemMensagemENaoGravaDespesa()
     {
-        await using BancoTeste banco = await BancoTeste.CriarAsync();
+        await using BancoSqlServerTeste banco = await BancoSqlServerTeste.CriarAsync(Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION"));
         Usuario usuario = await banco.CriarUsuarioAsync("ollama-indisponivel");
         ChatAssistenteService service = CriarChatAssistenteService(banco.Context, new OllamaFake(new HttpRequestException("Ollama indisponível.")));
 
@@ -813,97 +812,6 @@ public sealed class ChatAssistenteIntegracaoTestes
             Iniciou.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             throw new InvalidOperationException("A chamada deveria ter sido cancelada.");
-        }
-    }
-
-    private sealed class BancoTeste : IAsyncDisposable
-    {
-        private readonly string _nomeBanco;
-        private readonly string _connectionStringMaster;
-        private bool _bancoCriado;
-
-        private BancoTeste(string nomeBanco, string connectionStringMaster, PersonalHubContext context)
-        {
-            _nomeBanco = nomeBanco;
-            _connectionStringMaster = connectionStringMaster;
-            Context = context;
-            _bancoCriado = true;
-        }
-
-        public PersonalHubContext Context { get; }
-        public string ConnectionString =>
-            new SqlConnectionStringBuilder(_connectionStringMaster) { InitialCatalog = _nomeBanco }.ConnectionString;
-
-        public static async Task<BancoTeste> CriarAsync()
-        {
-            string? connectionString = Environment.GetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION");
-            if (string.IsNullOrWhiteSpace(connectionString))
-                throw new InvalidOperationException("Defina CHAT_INTEGRATION_TEST_CONNECTION para executar a integração com SQL Server.");
-
-            SqlConnectionStringBuilder origem = new(connectionString)
-            {
-                Encrypt = false,
-                TrustServerCertificate = true
-            };
-            string nomeBanco = $"ChatAssistenteTest_{Guid.NewGuid():N}";
-            SqlConnectionStringBuilder master = new(origem.ConnectionString) { InitialCatalog = "master" };
-            await using (SqlConnection conexao = new(master.ConnectionString))
-            {
-                await conexao.OpenAsync(TestCancellationToken);
-                await using SqlCommand comando = conexao.CreateCommand();
-                comando.CommandText = $"CREATE DATABASE [{nomeBanco}]";
-                await comando.ExecuteNonQueryAsync(TestCancellationToken);
-            }
-
-            SqlConnectionStringBuilder destino = new(origem.ConnectionString) { InitialCatalog = nomeBanco };
-            IConfiguration configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:ContextConnection"] = destino.ConnectionString
-                })
-                .Build();
-            PersonalHubContext context = new(configuration);
-            BancoTeste banco = new(nomeBanco, master.ConnectionString, context);
-            try
-            {
-                await context.Database.MigrateAsync(TestCancellationToken);
-                return banco;
-            }
-            catch
-            {
-                await banco.DisposeAsync();
-                throw;
-            }
-        }
-
-        public async Task<Usuario> CriarUsuarioAsync(string identificador)
-        {
-            string sufixo = Guid.NewGuid().ToString("N");
-            string nomeUsuario = $"chat-it-{identificador}-{sufixo}";
-            string email = $"{nomeUsuario}@integration.test";
-            Usuario usuario = new(nomeUsuario, "Chat", identificador, email)
-            {
-                NormalizedUserName = nomeUsuario.ToUpperInvariant(),
-                NormalizedEmail = email.ToUpperInvariant(),
-                EmailConfirmed = true
-            };
-            Context.Users.Add(usuario);
-            await Context.SaveChangesAsync(TestCancellationToken);
-            return usuario;
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await Context.DisposeAsync();
-            if (!_bancoCriado)
-                return;
-
-            await using SqlConnection conexao = new(_connectionStringMaster);
-            await conexao.OpenAsync(TestCancellationToken);
-            await using SqlCommand comando = conexao.CreateCommand();
-            comando.CommandText = $"ALTER DATABASE [{_nomeBanco}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_nomeBanco}]";
-            await comando.ExecuteNonQueryAsync(TestCancellationToken);
-            _bancoCriado = false;
         }
     }
 }

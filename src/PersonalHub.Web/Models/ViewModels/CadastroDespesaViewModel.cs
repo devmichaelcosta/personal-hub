@@ -1,6 +1,8 @@
 using PersonalHub.Domain.Entidades;
 using PersonalHub.Domain.Enums;
 using PersonalHub.Web.Filters;
+using PersonalHub.Web.ModelBinders;
+using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 
 namespace PersonalHub.Web.Models.ViewModels
@@ -18,7 +20,6 @@ namespace PersonalHub.Web.Models.ViewModels
         public int? QtdParcelas { get; set; } = 1;
 
         [Moeda(ErrorMessage = "O Valor da Parcela deve ser numérico.")]
-        [Required(ErrorMessage = "Informe o campo Valor da Parcela")]
         public decimal? ValorParcela { get; set; }
 
         [Required(ErrorMessage = "Informe o campo Vencimento")]
@@ -36,6 +37,7 @@ namespace PersonalHub.Web.Models.ViewModels
         public TipoCadastroDespesa Tipo { get; set; }
 
         public int? QtdMeses { get; set; }
+        public List<ItemCartaoCadastroViewModel> ItensCartao { get; set; } = new();
 
         public string ObterCssTipoCadastro()
             => Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses ? "" : "visually-hidden";
@@ -84,19 +86,33 @@ namespace PersonalHub.Web.Models.ViewModels
         {
             List<ValidationResult> ret = new();
 
-            if (UsuariosEnvolvidos.Count < 1)
+            if (Tipo != TipoCadastroDespesa.Cartao && UsuariosEnvolvidos.Count < 1)
                 ret.Add(new ValidationResult("Selecione ao menos um usuário.", new[] { "Usuarios Envolvidos" }));
 
-            if (Tipo != TipoCadastroDespesa.RecorrenteMensal && (!QtdParcelas.HasValue || QtdParcelas < 1))
+            if (Tipo != TipoCadastroDespesa.RecorrenteMensal && Tipo != TipoCadastroDespesa.Cartao && (!QtdParcelas.HasValue || QtdParcelas < 1))
                 ret.Add(new ValidationResult("A quantidade de parcelas deve ser pelo menos 1.", new[] { nameof(QtdParcelas) }));
 
             if (Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses && (!QtdMeses.HasValue || QtdMeses < 1))
                 ret.Add(new ValidationResult("Informe uma quantidade de meses válida.", new[] { nameof(QtdMeses) }));
 
-            if (!ValorParcela.HasValue || ValorParcela <= 0)
+            if (Tipo != TipoCadastroDespesa.Cartao && (!ValorParcela.HasValue || ValorParcela <= 0))
                 ret.Add(new ValidationResult("O valor deve ser maior que zero.", new[] { nameof(ValorParcela) }));
+
+            if (Tipo == TipoCadastroDespesa.Cartao)
+            {
+                if (ItensCartao.Count == 0 || ItensCartao.Any(i => string.IsNullOrWhiteSpace(i.Titulo) || i.Valor <= 0 || string.IsNullOrWhiteSpace(i.UsuarioId)))
+                    ret.Add(new ValidationResult("Informe título, valor positivo e responsável para cada item da fatura.", new[] { nameof(ItensCartao) }));
+            }
 
             return ret;
         }
+    }
+
+    public class ItemCartaoCadastroViewModel
+    {
+        public string Titulo { get; set; } = string.Empty;
+        [ModelBinder(BinderType = typeof(ItemCartaoValorModelBinder))]
+        public decimal Valor { get; set; }
+        public string UsuarioId { get; set; } = string.Empty;
     }
 }
