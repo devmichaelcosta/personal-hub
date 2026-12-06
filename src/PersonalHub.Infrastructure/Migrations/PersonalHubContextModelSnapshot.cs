@@ -197,6 +197,11 @@ namespace PersonalHub.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Cartao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Descritivo")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -224,6 +229,39 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Despesas", (string)null);
+                });
+
+            modelBuilder.Entity("PersonalHub.Domain.Entidades.ItemFaturaCartao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DespesaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DespesaId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ItensFaturaCartao", (string)null);
                 });
 
             modelBuilder.Entity("PersonalHub.Domain.Entidades.OcorrenciaDespesaRecorrente", b =>
@@ -571,6 +609,25 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.Navigation("Conversa");
                 });
 
+            modelBuilder.Entity("PersonalHub.Domain.Entidades.ItemFaturaCartao", b =>
+                {
+                    b.HasOne("PersonalHub.Domain.Entidades.Despesa", "Despesa")
+                        .WithMany("ItensCartao")
+                        .HasForeignKey("DespesaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersonalHub.Domain.Entidades.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Despesa");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("PersonalHub.Domain.Entidades.OcorrenciaDespesaRecorrente", b =>
                 {
                     b.HasOne("PersonalHub.Domain.Entidades.Despesa", "Despesa")
@@ -649,6 +706,8 @@ namespace PersonalHub.Infrastructure.Migrations
 
             modelBuilder.Entity("PersonalHub.Domain.Entidades.Despesa", b =>
                 {
+                    b.Navigation("ItensCartao");
+
                     b.Navigation("Parcelas");
 
                     b.Navigation("TagsDespesas");

@@ -182,6 +182,11 @@
                                     <td><span class="status-dot" aria-hidden="true"></span></td>
                                     <td data-sort-value="@despesa.Titulo.ToLowerInvariant()">
                                         <div class="despesa-titulo">@despesa.Titulo</div>
+                                        @if (despesa.Cartao)
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm p-0 ver-detalhes-cartao" data-target="itens-cartao-@despesa.DespesaId">Ver detalhes</button>
+                                            <div id="itens-cartao-@despesa.DespesaId" class="d-none"><ul>@foreach (var item in despesa.ItensCartao) { <li>@item.Titulo — @item.Valor.ToString("C2") (@item.Usuario)</li> }</ul></div>
+                                        }
                                         @if (despesa.Recorrente)
                                         {
                                             <span class="badge badge-tag mt-1">Mensal</span>

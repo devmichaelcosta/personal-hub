@@ -82,12 +82,23 @@ namespace PersonalHub.Web.Controllers
                 })
                 .ToListAsync();
 
+            var idsFaturas = parcelas.Select(e => e.DespesaId).Concat(ocorrenciasRecorrentes.Select(e => e.DespesaId)).Distinct().ToList();
+            var itensCartao = await _context.ItensFaturaCartao.AsNoTracking()
+                .Where(i => idsFaturas.Contains(i.DespesaId))
+                .Select(i => new { i.DespesaId, i.Titulo, i.Valor, i.UsuarioId, Usuario = i.Usuario.Nome ?? "" })
+                .ToListAsync();
+            var idsDespesasCartao = await _context.Despesas.AsNoTracking().Where(d => idsFaturas.Contains(d.Id) && d.Cartao).Select(d => d.Id).ToListAsync();
+            var cartoes = itensCartao.GroupBy(i => i.DespesaId).ToDictionary(g => g.Key, g => g.Select(i => new ItemCartaoDashboard(i.Titulo, i.Valor, i.Usuario, i.UsuarioId)).ToList());
+            var subtotaisCartao = cartoes.ToDictionary(
+                fatura => fatura.Key,
+                fatura => DespesaDashboard.FiltrarItensCartao(fatura.Value, usuariosFiltrados).Sum(i => i.Valor));
+
             var despesas = parcelas.Select(e =>
-                    new DespesaDashboard(e.DespesaId, e.Titulo, e.Valor, e.Vencimento, e.ParcelaId, e.Pago, e.Usuarios.ToList(), e.Tags))
+                    new DespesaDashboard(e.DespesaId, e.Titulo, idsDespesasCartao.Contains(e.DespesaId) ? subtotaisCartao.GetValueOrDefault(e.DespesaId) : e.Valor, e.Vencimento, e.ParcelaId, e.Pago, e.Usuarios.ToList(), e.Tags, false, idsDespesasCartao.Contains(e.DespesaId), cartoes.GetValueOrDefault(e.DespesaId)))
                 .Concat(ocorrenciasRecorrentes.Select(ocorrenciaAtual =>
                     new DespesaDashboard(ocorrenciaAtual.DespesaId, ocorrenciaAtual.Titulo, ocorrenciaAtual.Valor,
                         ocorrenciaAtual.Vencimento, ocorrenciaAtual.Id, ocorrenciaAtual.Pago,
-                        ocorrenciaAtual.Usuarios.ToList(), ocorrenciaAtual.Tags, true)))
+                        ocorrenciaAtual.Usuarios.ToList(), ocorrenciaAtual.Tags, true, idsDespesasCartao.Contains(ocorrenciaAtual.DespesaId), cartoes.GetValueOrDefault(ocorrenciaAtual.DespesaId))))
                 .OrderBy(e => e.AvatarUsuariosEnvolvidos.Count)
                 .ThenByDescending(e => e.Valor)
                 .ToList();

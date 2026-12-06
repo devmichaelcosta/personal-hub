@@ -43,6 +43,13 @@ export default class Dashboard
         this.iniciarAtualizacaoFiltros();
         this.iniciarOrdenacaoTabela();
         this.iniciarModalRendimentos();
+        $(".ver-detalhes-cartao").off("click").on("click", function () {
+            Swal.fire({
+                title: "Itens da fatura",
+                html: $("#" + $(this).data("target")).html(),
+                confirmButtonText: "Fechar"
+            });
+        });
 
         $("#dashboard-filtros").off("submit.dashboard").on("submit.dashboard", function (ev) {
             ev.preventDefault();
