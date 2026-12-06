@@ -7,6 +7,11 @@
 <input type="hidden" asp-for="Recorrente" />
 
 <div class="form-group">
+    <label class="control-label" for="TipoDespesa">Tipo de despesa</label>
+    <input id="TipoDespesa" class="form-control campo-calculado" value="@(Model.Recorrente ? "Recorrente mensal" : "Parcelada")" disabled aria-label="Tipo de despesa" />
+</div>
+
+<div class="form-group">
     <label asp-for="Titulo" class="control-label">Título</label>
     <input asp-for="Titulo" class="form-control" />
     <span asp-validation-for="Titulo" class="text-danger"></span>

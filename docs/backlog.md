@@ -101,6 +101,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 - Promovido para P0: evoluir dashboard mensal com totais, despesas em aberto, pagas e vencidas.
 - Concluido: adicionar fluxo mais claro para marcar parcelas como pagas no dashboard.
+- Concluido: compactar o cadastro de despesas com cartao, ajustar estados visuais e acoes em lote do dashboard — incluindo reverter pagamentos — e reorganizar os indicadores de forma responsiva (issue #4); criterios funcionais e visuais validados no navegador Orca com banco SQL isolado. Especificacao em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
 
 ### P3
 

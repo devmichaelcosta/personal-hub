@@ -3955,6 +3955,13 @@ body {
     }
 }
 
+:root[data-theme="dark"] body.app-design-system .app-navbar .navbar-brand:hover,
+:root[data-theme="dark"] body.app-design-system .app-navbar .navbar-brand:focus,
+:root[data-theme="dark"] body.app-design-system .app-navbar .navbar-brand:focus-visible {
+    color: var(--ds-foreground) !important;
+    text-decoration: none;
+}
+
 /* Assistente global de despesas */
 #chat-widget {
     --chat-bg: var(--app-surface);
@@ -6519,5 +6526,193 @@ body.app-design-system .swal2-html-container {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+/* Ajustes compactos para as modais de despesa e o dashboard. */
+.tipo-despesa-fieldset {
+    min-width: 0;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    border: 0;
+}
+
+.tipo-despesa-fieldset legend {
+    float: none;
+    width: auto;
+    margin-bottom: 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.opcoes-tipo-despesa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.25rem;
+}
+
+.opcao-tipo-despesa {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.opcao-tipo-despesa .form-check-input {
+    float: none;
+    margin: 0;
+}
+
+#campos-tipo-gerar-varias {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+#campos-tipo-gerar-varias .form-control {
+    width: 6rem;
+}
+
+.fatura-cartao-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--app-border);
+}
+
+.fatura-cartao-total output {
+    color: var(--app-text);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+body.app-design-system .dashboard-indicadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: auto;
+    gap: 1rem;
+    margin: 1rem 0 !important;
+}
+
+body.app-design-system .dashboard-indicador-slot {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+}
+
+body.app-design-system .dashboard-indicador-slot-principal {
+    grid-column: auto;
+    grid-row: auto;
+}
+
+body.app-design-system .dashboard-indicador-slot .dashboard-indicador,
+body.app-design-system .dashboard-indicador-slot-principal .dashboard-indicador,
+body.app-design-system .dashboard-indicador-slot-secundario .dashboard-indicador {
+    height: 100%;
+    min-height: 7.25rem;
+}
+
+body.app-design-system .dashboard-indicador-slot .dashboard-indicador .card-body,
+body.app-design-system .dashboard-indicador-slot-principal .dashboard-indicador .card-body,
+body.app-design-system .dashboard-indicador-slot-secundario .dashboard-indicador .card-body {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 1rem;
+}
+
+body.app-design-system .dashboard-indicador-slot .indicator-icon,
+body.app-design-system .dashboard-indicador-slot-principal .indicator-icon,
+body.app-design-system .dashboard-indicador-slot-secundario .indicator-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-basis: 2.75rem;
+}
+
+body.app-design-system .dashboard-indicador-slot .dashboard-indicador .card-title,
+body.app-design-system .dashboard-indicador-slot-principal .dashboard-indicador .card-title,
+body.app-design-system .dashboard-indicador-slot-secundario .dashboard-indicador .card-title {
+    font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+}
+
+body.app-design-system .dashboard-bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--ds-border-subtle);
+}
+
+body.app-design-system .dashboard-user-picker-toggle {
+    border-color: var(--ds-border);
+    box-shadow: none;
+}
+
+body.app-design-system .dashboard-user-picker-toggle:hover,
+body.app-design-system .dashboard-user-picker-toggle:focus,
+body.app-design-system .dashboard-user-picker-toggle:focus-visible,
+body.app-design-system .dashboard-user-picker-toggle:active,
+body.app-design-system .dashboard-user-picker.is-open .dashboard-user-picker-toggle,
+body.app-design-system .dashboard-filters .form-select:hover,
+body.app-design-system .dashboard-filters .form-select:focus,
+body.app-design-system .dashboard-filters .form-select:focus-visible,
+body.app-design-system .dashboard-filters .form-select:active {
+    border-color: var(--ds-primary);
+    box-shadow: 0 0 0 0.16rem color-mix(in srgb, var(--ds-primary) 16%, transparent);
+    outline: 0;
+}
+
+body.app-design-system .dashboard-filters .form-select {
+    border-color: var(--ds-border);
+    box-shadow: none;
+}
+
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:hover,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:focus,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:focus-visible,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:active,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user.show,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user[aria-expanded="true"] {
+    color: var(--ds-foreground) !important;
+    background: var(--ds-surface-elevated) !important;
+    border-color: var(--ds-border) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:hover,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:focus,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:focus-visible,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:active,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user.show,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user[aria-expanded="true"] {
+    color: var(--ds-primary) !important;
+    background: var(--ds-surface-hover) !important;
+    border-color: var(--ds-primary) !important;
+    box-shadow: 0 0 0 0.16rem color-mix(in srgb, var(--ds-primary) 16%, transparent) !important;
+}
+
+@media (max-width: 991.98px) {
+    body.app-design-system .dashboard-indicadores {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    body.app-design-system .dashboard-indicadores {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.app-design-system .dashboard-bulk-actions {
+        gap: 0.5rem;
+        padding: 0.75rem 0.5rem;
     }
 }

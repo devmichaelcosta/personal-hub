@@ -43,32 +43,69 @@ export default class Dashboard
         this.iniciarAtualizacaoFiltros();
         this.iniciarOrdenacaoTabela();
         this.iniciarModalRendimentos();
-        $(".ver-detalhes-cartao").off("click").on("click", function () {
-            Swal.fire({
-                title: "Itens da fatura",
-                html: $("#" + $(this).data("target")).html(),
-                confirmButtonText: "Fechar"
-            });
-        });
 
         $("#dashboard-filtros").off("submit.dashboard").on("submit.dashboard", function (ev) {
             ev.preventDefault();
             despesasModulo.listarDespesasDashboard();
         });
 
-        let checboxMarcarComoPagoEl = $("input[name=Pago]");
-        checboxMarcarComoPagoEl.unbind('change');
-        checboxMarcarComoPagoEl.change(function () {
-            let pago = $(this).is(":checked");
-            let parcelaId = $(this).data('parcelaId');
-            let ocorrenciaId = $(this).data('ocorrenciaId');
-            $.post("/Parcelas/MarcarComoPaga", { pago: pago, parcelaId: parcelaId, ocorrenciaId: ocorrenciaId }, function () {
-                window.exibirToastRetorno({
-                    text: 'Despesa atualizada com sucesso.',
-                    icon: 'success'
-                });
-                despesasModulo.listarDespesasDashboard();
+        const selecionar = () => $(".despesa-selecao:checked");
+        $(".ver-detalhes-cartao").off("click").on("click", function () { Swal.fire({ title: "Itens da fatura", html: $("#" + $(this).data("target")).html(), confirmButtonText: "Fechar" }); });
+        $("#selecionar-todas-despesas").off("change").on("change", function () { $(".despesa-selecao").prop("checked", this.checked); });
+        const atualizarPagamentoSelecionadas = async pago => {
+            const items = selecionar().toArray();
+            if (!items.length) return;
+
+            const status = pago ? "pagas" : "não pagas";
+            const confirmacao = await Swal.fire({
+                title: `Marcar despesas como ${status}?`,
+                text: `${items.length} despesa(s) selecionada(s) serão marcadas como ${status}.`,
+                showCancelButton: true,
+                confirmButtonText: `Marcar como ${status}`,
+                cancelButtonText: "Cancelar",
+                icon: "question"
             });
+            if (!confirmacao.isConfirmed) return;
+
+            try {
+                for (const item of items) {
+                    await $.post("/Parcelas/MarcarComoPaga", {
+                        pago,
+                        parcelaId: $(item).data("parcelaId"),
+                        ocorrenciaId: $(item).data("ocorrenciaId")
+                    });
+                }
+                window.exibirToastRetorno({ text: `Despesas atualizadas como ${status} com sucesso.`, icon: "success" });
+            } catch {
+                window.exibirToastRetorno({ text: "Não foi possível atualizar todas as despesas.", icon: "error" });
+            }
+            despesasModulo.listarDespesasDashboard();
+        };
+        $("#pagar-selecionadas").off("click").on("click", () => atualizarPagamentoSelecionadas(true));
+        $("#desmarcar-pagamento-selecionadas").off("click").on("click", () => atualizarPagamentoSelecionadas(false));
+        $("#excluir-selecionadas").off("click").on("click", async function () {
+            const botoes = selecionar().map((_, e) => $(e).closest("tr").find(".btn-deletar")).get();
+            const ids = [...new Set(botoes.map(botao => $(botao).data("action")))];
+            if (!ids.length) return;
+            const temRecorrente = botoes.some(botao => $(botao).data("recorrente") === true);
+            const avisoRecorrencia = temRecorrente ? " Despesas recorrentes selecionadas terão todas as ocorrências removidas e não gerarão novos lançamentos." : "";
+            const result = await Swal.fire({
+                title: "Excluir despesas selecionadas?",
+                text: `${ids.length} despesa(s) serão removidas por completo.${avisoRecorrencia}`,
+                showCancelButton: true,
+                confirmButtonText: "Excluir",
+                cancelButtonText: "Cancelar",
+                icon: "warning"
+            });
+            if (!result.isConfirmed) return;
+
+            try {
+                for (const url of ids) await $.post(url);
+                window.exibirToastRetorno({ text: "Despesas removidas com sucesso.", icon: "success" });
+            } catch {
+                window.exibirToastRetorno({ text: "Não foi possível excluir todas as despesas.", icon: "error" });
+            }
+            despesasModulo.listarDespesasDashboard();
         });
 
         $("#tb-despesas tbody tr").unbind('click');
@@ -78,13 +115,12 @@ export default class Dashboard
                 return;
             }
 
-            const checkbox = $(this).find("input[name=Pago]").first();
+            const checkbox = $(this).find("input.despesa-selecao").first();
             if (!checkbox.length) {
                 return;
             }
 
             checkbox.prop("checked", !checkbox.is(":checked"));
-            checkbox.trigger("change");
         });
 
         $(".btn-editar").unbind('click');

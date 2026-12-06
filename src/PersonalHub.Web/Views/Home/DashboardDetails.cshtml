@@ -157,14 +157,29 @@
             @if (Model.Despesas.Count > 0)
             {
                 <div class="card-body dashboard-table-wrap">
+                    <div class="dashboard-bulk-actions" role="group" aria-label="Ações para despesas selecionadas">
+                        <button type="button" class="btn btn-primary" id="pagar-selecionadas">
+                            <i class="fa fa-check" aria-hidden="true"></i>
+                            <span>Marcar como pago</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-primary" id="desmarcar-pagamento-selecionadas">
+                            <i class="fa fa-undo" aria-hidden="true"></i>
+                            <span>Marcar como não pago</span>
+                        </button>
+                        <button type="button" class="btn btn-danger" id="excluir-selecionadas">
+                            <i class="fa fa-trash" aria-hidden="true"></i>
+                            <span>Excluir</span>
+                        </button>
+                    </div>
                     <table id="tb-despesas" class="table table-borderless align-middle dashboard-table">
                         <thead>
                             <tr>
-                                <th style="width:42px"></th>
+                                <th style="width:42px"><input type="checkbox" id="selecionar-todas-despesas" aria-label="Selecionar todas" /></th>
                                 <th style="width:32px"></th>
                                 <th data-sort-key="titulo">DESPESA</th>
                                 <th style="width:260px" data-sort-key="tags">CATEGORIAS / CONTA</th>
                                 <th style="width:150px" data-sort-key="valor">Valor</th>
+                                <th style="width:100px">Status</th>
                                 <th style="width:120px" data-sort-key="data">Data</th>
                                 <th style="width:150px" data-sort-key="usuarios">Usuário</th>
                                 <th style="width:92px">Ações</th>
@@ -175,7 +190,7 @@
                             {
                                 <tr class="@(despesa.ClasseCssVencimento + (despesa.Pago ? " pago" : string.Empty))" title="@despesa.TituloVencimento">
                                     <td>
-                                        <input class="form-check-input" type="checkbox" name="Pago" @(despesa.Pago ? "checked='checked'" : "")
+                                        <input class="form-check-input despesa-selecao" type="checkbox" name="Selecionadas"
                                                id="@(despesa.Recorrente ? $"ocorrencia-{despesa.OcorrenciaId}" : $"despesa-{despesa.DespesaId}-{despesa.ParcelaId}")"
                                                data-parcela-id="@despesa.ParcelaId" data-ocorrencia-id="@despesa.OcorrenciaId">
                                     </td>
@@ -199,6 +214,7 @@
                                         }
                                     </td>
                                     <td class="valor-despesa" data-sort-value="@despesa.Valor.ToString(System.Globalization.CultureInfo.InvariantCulture)">@despesa.ValorFormatado</td>
+                                    <td>@(despesa.Pago ? "Paga" : "Pendente")</td>
                                     <td class="data-despesa text-nowrap" data-sort-value="@despesa.Vencimento">@despesa.Vencimento</td>
                                     <td data-sort-value="@string.Join(" ", despesa.AvatarUsuariosEnvolvidos).ToLowerInvariant()">
                                         @foreach (var avatar in despesa.AvatarUsuariosEnvolvidos)
@@ -207,11 +223,14 @@
                                         }
                                     </td>
                                     <td class="text-end text-nowrap">
+                                        @if (!despesa.Cartao)
+                                        {
                                         <button class="btn btn-sm btn-icon btn-editar"
                                                 data-action-editar="@Url.Action("EdicaoModal", "Despesas", new { id = despesa.DespesaId, parcelaId = despesa.ParcelaId, ocorrenciaId = despesa.OcorrenciaId })"
                                                 title="Editar despesa">
                                             <i class="fa fa-edit"></i>
                                         </button>
+                                        }
                                         <a class="btn btn-sm btn-danger btn-icon btn-deletar"
                                            data-action="@Url.Action("Deletar", "Despesas", new { id = despesa.DespesaId })"
                                            data-recorrente="@(despesa.Recorrente ? "true" : "false")"
