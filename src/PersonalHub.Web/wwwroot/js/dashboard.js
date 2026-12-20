@@ -41,7 +41,7 @@ export default class Dashboard
         console.log("Dashboard.iniciarEventos");
         this.iniciarSeletorUsuarios();
         this.iniciarAtualizacaoFiltros();
-        this.iniciarOrdenacaoTabela();
+        this.iniciarTabelaDespesas();
         this.iniciarModalRendimentos();
 
         $("#dashboard-filtros").off("submit.dashboard").on("submit.dashboard", function (ev) {
@@ -324,41 +324,21 @@ export default class Dashboard
             });
     }
 
-    iniciarOrdenacaoTabela() {
+    iniciarTabelaDespesas() {
         const tabela = $("#tb-despesas");
-        if (!tabela.length) {
+        if (!tabela.length || !$.fn.DataTable || $.fn.DataTable.isDataTable(tabela)) {
             return;
         }
 
-        tabela.find("thead th[data-sort-key]")
-            .off("click.dashboardSort")
-            .on("click.dashboardSort", function () {
-                const cabecalho = $(this);
-                const indiceColuna = cabecalho.index();
-                const ordemAtual = cabecalho.attr("data-sort-order") || "none";
-                const novaOrdem = ordemAtual === "asc" ? "desc" : "asc";
-                const linhas = tabela.find("tbody tr").get();
-
-                tabela.find("thead th[data-sort-key]")
-                    .removeAttr("data-sort-order")
-                    .removeAttr("aria-sort");
-                cabecalho.attr("data-sort-order", novaOrdem).attr("aria-sort", novaOrdem === "asc" ? "ascending" : "descending");
-
-                linhas.sort(function (linhaA, linhaB) {
-                    const valorA = $(linhaA).children().eq(indiceColuna).data("sortValue")?.toString() || "";
-                    const valorB = $(linhaB).children().eq(indiceColuna).data("sortValue")?.toString() || "";
-                    const chaveOrdenacao = cabecalho.data("sortKey");
-                    const comparacao = chaveOrdenacao === "valor"
-                        ? Number(valorA) - Number(valorB)
-                        : chaveOrdenacao === "data"
-                            ? valorA.split("/").reverse().join("").localeCompare(valorB.split("/").reverse().join(""))
-                        : valorA.localeCompare(valorB, "pt-BR", { numeric: true, sensitivity: "base" });
-
-                    return novaOrdem === "asc" ? comparacao : -comparacao;
-                });
-
-                tabela.children("tbody").append(linhas);
-            });
+        tabela.DataTable({
+            pageLength: 10,
+            lengthMenu: [10, 25, 50],
+            order: [],
+            columnDefs: [
+                { targets: [0, 1, 5, 8], orderable: false }
+            ],
+            language: this.obterIdiomaDataTables("Buscar na lista:")
+        });
     }
 
     iniciarModalRendimentos() {
@@ -396,27 +376,31 @@ export default class Dashboard
             pageLength: 10,
             lengthMenu: [10, 25, 50],
             order: [[0, "desc"]],
-            language: {
-                emptyTable: "Nenhum registro encontrado",
-                info: "Mostrando _START_ até _END_ de _TOTAL_ registros",
-                infoEmpty: "Mostrando 0 até 0 de 0 registros",
-                infoFiltered: "(filtrado de _MAX_ registros no total)",
-                lengthMenu: "Exibir _MENU_ registros",
-                loadingRecords: "Carregando...",
-                processing: "Carregando...",
-                search: "Buscar",
-                zeroRecords: "Nenhum registro encontrado",
-                paginate: {
-                    first: "Primeiro",
-                    last: "Último",
-                    next: "Próximo",
-                    previous: "Anterior"
-                }
-            },
+            language: this.obterIdiomaDataTables("Buscar"),
             columnDefs: [
                 { targets: 4, className: "text-end text-nowrap" }
             ]
         });
+    }
+
+    obterIdiomaDataTables(rotuloBusca) {
+        return {
+            emptyTable: "Nenhum registro encontrado",
+            info: "Mostrando _START_ até _END_ de _TOTAL_ registros",
+            infoEmpty: "Mostrando 0 até 0 de 0 registros",
+            infoFiltered: "(filtrado de _MAX_ registros no total)",
+            lengthMenu: "Exibir _MENU_ registros",
+            loadingRecords: "Carregando...",
+            processing: "Carregando...",
+            search: rotuloBusca,
+            zeroRecords: "Nenhum registro encontrado",
+            paginate: {
+                first: "Primeiro",
+                last: "Último",
+                next: "Próximo",
+                previous: "Anterior"
+            }
+        };
     }
 }
 
