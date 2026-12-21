@@ -22,6 +22,18 @@ Se o build falhar com erro de copia de DLL ou PDB, feche a aplicacao em execucao
 dotnet test PersonalHub.sln
 ```
 
+Os testes de integração SQL podem usar `CHAT_INTEGRATION_TEST_CONNECTION` e `PERSONALHUB_INTEGRATION_TEST_CONNECTION`. Aponte essas variáveis para uma instância de teste descartável com permissão para criar e remover bancos; cada teste cria seu próprio banco temporário e o exclui ao terminar. Nunca use connection string de produção, de desenvolvimento com dados pessoais ou de um banco com falhas de armazenamento.
+
+Exemplo com LocalDB:
+
+```powershell
+$connection = "Server=(localdb)\MSSQLLocalDB;Database=master;Integrated Security=True;TrustServerCertificate=True;"
+$env:CHAT_INTEGRATION_TEST_CONNECTION = $connection
+$env:PERSONALHUB_INTEGRATION_TEST_CONNECTION = $connection
+dotnet test PersonalHub.sln
+Remove-Item Env:CHAT_INTEGRATION_TEST_CONNECTION, Env:PERSONALHUB_INTEGRATION_TEST_CONNECTION
+```
+
 Para validacao rapida depois de compilar:
 
 ```powershell
