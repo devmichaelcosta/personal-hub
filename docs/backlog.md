@@ -12,6 +12,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: documentar User Secrets para `ContextConnection`.
 - Concluido: migrar a conexao local do MVC para User Secrets e remover connection strings reais dos arquivos `appsettings.*.json` do MVC.
 - Concluido: documentar rotina para processos que travam DLL/PDB durante `dotnet build`.
+- Concluído: atualizar pacotes de identidade, Entity Framework Core e criptografia para .NET 10.0.16, remover os alertas NuGet conhecidos e documentar a configuração persistente das variáveis dos testes de integração SQL.
 
 ### P1
 
