@@ -2,7 +2,7 @@
 
 ## Pre-requisitos
 
-- .NET SDK compativel com `net10.0`
+- .NET SDK 10.0.405 ou superior, com runtime .NET 10.0.16 ou superior
 - SQL Server ou SQL Server Express
 - Visual Studio, Rider ou VS Code
 - PowerShell
@@ -22,11 +22,48 @@ Se o build falhar com erro de copia de DLL ou PDB, feche a aplicacao em execucao
 dotnet test PersonalHub.sln
 ```
 
+Os testes de integração SQL podem usar `CHAT_INTEGRATION_TEST_CONNECTION` e `PERSONALHUB_INTEGRATION_TEST_CONNECTION`. Aponte essas variáveis para uma instância de teste descartável com permissão para criar e remover bancos; cada teste cria seu próprio banco temporário e o exclui ao terminar. Nunca use connection string de produção, de desenvolvimento com dados pessoais ou de um banco com falhas de armazenamento.
+
+Para persistir uma conexão de teste sem senha no perfil do usuário do Windows, defina as variáveis de usuário no PowerShell. Elas passam a valer em novos processos:
+
+```powershell
+$connection = "Server=<instancia-sql-de-teste>;Database=master;Integrated Security=True;TrustServerCertificate=True;"
+[Environment]::SetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION", $connection, "User")
+[Environment]::SetEnvironmentVariable("PERSONALHUB_INTEGRATION_TEST_CONNECTION", $connection, "User")
+```
+
+Use somente uma instância descartável dedicada aos testes. Não grave credenciais SQL em variáveis de usuário nem em arquivos versionados.
+
+Exemplo com LocalDB:
+
+```powershell
+$connection = "Server=(localdb)\MSSQLLocalDB;Database=master;Integrated Security=True;TrustServerCertificate=True;"
+$env:CHAT_INTEGRATION_TEST_CONNECTION = $connection
+$env:PERSONALHUB_INTEGRATION_TEST_CONNECTION = $connection
+dotnet test PersonalHub.sln
+Remove-Item Env:CHAT_INTEGRATION_TEST_CONNECTION, Env:PERSONALHUB_INTEGRATION_TEST_CONNECTION
+```
+
 Para validacao rapida depois de compilar:
 
 ```powershell
 dotnet test PersonalHub.sln --no-restore --no-build
 ```
+
+## Ciclo de issues e pull requests
+
+1. Mantenha a issue aberta durante a implementacao e a homologacao em `hml`.
+2. Feche a issue somente depois de validar seus criterios de aceite e integrar a entrega final em `main`.
+3. No PR de promocao para `main`, use um termo de fechamento, como `Closes #123`, `Fixes #123` ou `Resolves #123`. O GitHub fecha a issue quando esse PR e mesclado na branch padrao.
+4. Em PRs intermediarios destinados somente a `hml`, apenas referencie a issue; nao use termos de fechamento.
+5. Depois do merge em `main`, confirme que a issue foi fechada. Se o fechamento automatico nao ocorrer, feche-a manualmente com um comentario que referencie o PR e a validacao.
+6. Se apenas parte dos criterios foi entregue, mantenha a issue aberta ou separe o trabalho restante em outra issue.
+
+Marcar um item como concluido em `docs/backlog.md` nao altera o estado da issue no GitHub.
+
+## Worktrees
+
+Crie todas as worktrees deste projeto sob `C:\dev\worktrees`, em uma subpasta apropriada para o projeto e a tarefa, por exemplo `C:\dev\worktrees\personal-hub-<tarefa>`. Nao crie worktrees novas em outras localizacoes.
 
 ## Rodar a aplicacao MVC
 

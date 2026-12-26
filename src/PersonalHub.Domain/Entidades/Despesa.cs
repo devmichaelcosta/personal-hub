@@ -26,6 +26,8 @@ namespace PersonalHub.Domain.Entidades
         public DateTime Vencimento { get; set; }
 
         public bool Recorrente { get; set; }
+        public bool Cartao { get; set; }
+        public List<ItemFaturaCartao> ItensCartao { get; set; } = new();
         
         public List<Parcela> Parcelas { get; set; }
         
@@ -34,6 +36,21 @@ namespace PersonalHub.Domain.Entidades
         public List<TagDespesa> TagsDespesas { get; set; }
 
         public string ObterVencimentoFormatado() => this.Vencimento.ToString("dd/MM/yyyy");
+
+        public void DefinirItensFaturaCartao(List<ItemFaturaCartao> itens)
+        {
+            if (itens == null || itens.Count == 0 || itens.Any(i => string.IsNullOrWhiteSpace(i.Titulo) || i.Valor <= 0 || string.IsNullOrWhiteSpace(i.UsuarioId)))
+                throw new ArgumentException("A fatura deve conter itens válidos com responsável.", nameof(itens));
+            Cartao = true;
+            Recorrente = false;
+            ItensCartao = itens;
+            Valor = itens.Sum(i => i.Valor);
+            QtdParcelas = 1;
+            UsuariosEnvolvidos.Clear();
+            foreach (string usuarioId in itens.Select(i => i.UsuarioId).Distinct()) AdicionarUsuario(usuarioId);
+            Parcelas.Clear();
+            Parcelas.Add(new Parcela(1, Valor.Value, Vencimento));
+        }
 
         private void AdicionarUsuario(string usuarioId)
         {

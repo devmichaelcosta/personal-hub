@@ -6,7 +6,14 @@ public class ChatMensagem : Entity
     {
     }
 
-    public ChatMensagem(int conversaId, string papel, string tipo, string conteudo, DateTime criadaEm, string? dadosJson = null)
+    public ChatMensagem(
+        int conversaId,
+        string papel,
+        string tipo,
+        string conteudo,
+        DateTime criadaEm,
+        string? dadosJson = null,
+        Guid? requestId = null)
     {
         ConversaId = conversaId;
         Papel = papel;
@@ -14,6 +21,7 @@ public class ChatMensagem : Entity
         Conteudo = conteudo;
         CriadaEm = criadaEm;
         DadosJson = dadosJson;
+        RequestId = requestId;
     }
 
     public int ConversaId { get; set; }
@@ -23,4 +31,5 @@ public class ChatMensagem : Entity
     public string Conteudo { get; set; } = string.Empty;
     public string? DadosJson { get; set; }
     public DateTime CriadaEm { get; set; }
+    public Guid? RequestId { get; set; }
 }

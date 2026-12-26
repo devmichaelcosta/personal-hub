@@ -12,6 +12,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: documentar User Secrets para `ContextConnection`.
 - Concluido: migrar a conexao local do MVC para User Secrets e remover connection strings reais dos arquivos `appsettings.*.json` do MVC.
 - Concluido: documentar rotina para processos que travam DLL/PDB durante `dotnet build`.
+- Concluído: atualizar pacotes de identidade, Entity Framework Core e criptografia para .NET 10.0.16, remover os alertas NuGet conhecidos e documentar a configuração persistente das variáveis dos testes de integração SQL.
 
 ### P1
 
@@ -21,6 +22,8 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: remover pacote de scaffolding que trazia vulnerabilidades transitivas no build normal.
 - Concluido: manter o registro do MediatR apontando para handlers de `PersonalHub.Application`.
 - Concluido: revisar e zerar warnings de nullable no build.
+- Concluído: documentar o ciclo de issues e PRs, incluindo fechamento após validação e integração final em `main`.
+- Concluído: definir `C:\dev\worktrees` como local obrigatório para novas worktrees deste projeto.
 
 ### P2
 
@@ -30,6 +33,8 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: consolidar a query de listagem/filtro de despesas entre MVC e camada de aplicacao.
 
 ## Features de produto
+
+- Concluído: cadastrar faturas pontuais de cartão com itens, responsáveis e detalhamento no dashboard, respeitando o filtro de usuários e preservando os valores decimais enviados na cultura `pt-BR` (issue #3).
 
 - Concluido: interpretar pedidos naturais de alteracao de titulo no chat, separando o titulo atual do novo titulo em frases como Altere titulo da despesa X para Y.
 
@@ -96,10 +101,16 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluído: corrigir a identificação de despesa na edição pelo chat quando o usuário informa o título atual após “de título”, inclusive entre aspas, e extrair corretamente valor monetário seguido de `€`.
 - Em andamento: reestruturar o editor de diagramas UML para SVG e JavaScript nativos, sem JointJS ou dependências pagas; manter o formato persistido v1 e as funcionalidades atuais, com módulos pequenos e responsabilidades separadas. Permitir editar preenchimento, cor da borda e cor dos labels; usar setas brancas por padrão e manter conexões presas aos elementos. Validar arraste, conexões, teclado, zoom/pan, histórico, temas e salvamento; remover referências e arquivos do JointJS.
 
+- Concluído: entregar as melhorias das issues #6–#12 no chat: validação estrita de filtros, histórico paginado, cancelamento com reenvio idempotente, acessibilidade mobile, sugestões iniciais, prévia de imagens e tabelas responsivas.
+- Concluído: corrigir o toque no diálogo de confirmação do chat em telas pequenas, cobrir intervalos de consulta/comparação inválidos e o limite de dez anos, e mover os locks específicos de SQL Server para a Infraestrutura.
+- Concluído: corrigir achados da revisão do PR #15: validar a conversa antes de adquirir lock em mensagem, preservar envio pendente e retry durante recargas completas do histórico e diferenciar rejeições HTTP definitivas de falhas de transporte.
+
+
 ### P2
 
 - Promovido para P0: evoluir dashboard mensal com totais, despesas em aberto, pagas e vencidas.
 - Concluido: adicionar fluxo mais claro para marcar parcelas como pagas no dashboard.
+- Concluído (issue #4): cadastro de despesas com cartão, estados visuais, ações em lote do dashboard, indicadores responsivos e DataTables com busca, ordenação e paginação; pagar/desfazer pagamento validados em banco descartável e em `Despesas-dev` com transação revertida; migration `ChatRequestIdempotency` aplicada após backup verificado. Interface conferida no Orca em temas claro/escuro e largura móvel. Especificação em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
 
 ### P3
 

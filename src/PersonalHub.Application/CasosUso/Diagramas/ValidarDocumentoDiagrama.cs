@@ -129,7 +129,10 @@ public static partial class ValidarDocumentoDiagrama
             var nosPorId = nos.ToDictionary(no => (string)no["id"]!, StringComparer.Ordinal);
             foreach (var fluxo in fluxos)
             {
-                if (!nosPorId.ContainsKey(fluxo.OrigemId) || !nosPorId.ContainsKey(fluxo.DestinoId))
+                if (!nosPorId.TryGetValue(fluxo.OrigemId, out JsonObject? origem) ||
+                    !nosPorId.TryGetValue(fluxo.DestinoId, out JsonObject? destino) ||
+                    (string?)origem["type"] == "lane" ||
+                    (string?)destino["type"] == "lane")
                 {
                     return false;
                 }

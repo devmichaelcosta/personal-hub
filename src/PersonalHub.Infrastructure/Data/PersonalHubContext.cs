@@ -24,6 +24,7 @@ namespace PersonalHub.Infrastructure.Data
         }
 
         public DbSet<Despesa> Despesas => Set<Despesa>();
+        public DbSet<ItemFaturaCartao> ItensFaturaCartao => Set<ItemFaturaCartao>();
         public DbSet<Rendimento> Rendimentos => Set<Rendimento>();
         public DbSet<Parcela> Parcelas => Set<Parcela>();
         public DbSet<OcorrenciaDespesaRecorrente> OcorrenciasDespesasRecorrentes => Set<OcorrenciaDespesaRecorrente>();
@@ -49,6 +50,12 @@ namespace PersonalHub.Infrastructure.Data
             modelBuilder.Entity<Despesa>()
                 .Property(e => e.Recorrente)
                 .HasDefaultValue(false);
+            modelBuilder.Entity<Despesa>().Property(e => e.Cartao).HasDefaultValue(false);
+            modelBuilder.Entity<ItemFaturaCartao>().ToTable("ItensFaturaCartao");
+            modelBuilder.Entity<ItemFaturaCartao>().Property(e => e.Titulo).HasMaxLength(100).IsRequired();
+            modelBuilder.Entity<ItemFaturaCartao>().Property(e => e.Valor).HasPrecision(18, 2);
+            modelBuilder.Entity<ItemFaturaCartao>().HasOne(e => e.Despesa).WithMany(e => e.ItensCartao).HasForeignKey(e => e.DespesaId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<ItemFaturaCartao>().HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Despesa>()
                 .Property(e => e.Descritivo)
@@ -149,6 +156,10 @@ namespace PersonalHub.Infrastructure.Data
             modelBuilder.Entity<ChatMensagem>().Property(e => e.Conteudo).IsRequired();
             modelBuilder.Entity<ChatMensagem>().Property(e => e.DadosJson);
             modelBuilder.Entity<ChatMensagem>().HasIndex(e => new { e.ConversaId, e.CriadaEm });
+            modelBuilder.Entity<ChatMensagem>()
+                .HasIndex(e => new { e.ConversaId, e.RequestId, e.Papel })
+                .IsUnique()
+                .HasFilter("[RequestId] IS NOT NULL");
 
             modelBuilder.Entity<DiagramaAtividade>()
                 .ToTable("DiagramasAtividade")

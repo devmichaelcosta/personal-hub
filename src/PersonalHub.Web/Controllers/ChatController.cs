@@ -20,24 +20,27 @@ public sealed class ChatController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Carregar(CancellationToken cancellationToken)
+    public async Task<IActionResult> Carregar([FromQuery] int? beforeId, CancellationToken cancellationToken)
     {
         string? usuarioId = ObterUsuarioId();
         if (usuarioId == null)
             return Unauthorized();
 
-        return Json(await _chat.CarregarAsync(usuarioId, cancellationToken));
+        return Json(await _chat.CarregarAsync(usuarioId, beforeId, cancellationToken));
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(5_300_000)]
     public async Task<IActionResult> Enviar(
         [FromForm] string? mensagem,
         [FromForm] IFormFile? imagem,
+        [FromForm] Guid requestId,
         CancellationToken cancellationToken)
     {
         string? usuarioId = ObterUsuarioId();
         if (usuarioId == null)
             return Unauthorized();
+        if (requestId == Guid.Empty)
+            return BadRequest(new ChatRespostaDto(false, "Atualize a página e tente enviar a mensagem novamente.", null, "request_id_invalido"));
 
         byte[]? bytesImagem = null;
         string? mimeType = null;
@@ -56,7 +59,7 @@ public sealed class ChatController : Controller
                     return BadRequest(new ChatRespostaDto(false, "Formato não suportado. Envie uma imagem JPEG, PNG ou WebP.", null, "imagem_formato_invalido"));
             }
 
-            ChatRespostaDto resposta = await _chat.EnviarAsync(usuarioId, mensagem, bytesImagem, mimeType, cancellationToken);
+            ChatRespostaDto resposta = await _chat.EnviarAsync(usuarioId, mensagem, bytesImagem, mimeType, requestId, cancellationToken);
             return resposta.Sucesso ? Json(resposta) : BadRequest(resposta);
         }
         finally

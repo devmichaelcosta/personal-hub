@@ -1,26 +1,46 @@
 ﻿@model CadastroDespesaViewModel
             
 <div class="form-group mb-2">
-    <div class="row">
-        <div class="col-md-12">
-            <div class="float-start" style="padding-top: 6px;margin-right: 50px;"> 
-                <input type="radio" name="Tipo" id="Parcelado" 
-                    value="0" @(Model.Tipo == TipoCadastroDespesa.Parcelado ? "checked='checked'" : "") /> 
-                <label for="Parcelado" class="control-label">Parcelado</label>
-                
-                <input type="radio" name="Tipo" id="GerarVarias" value="1" 
-                    @(Model.Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses ? "checked='checked'" : "") /> 
-                <label for="GerarVarias" class="control-label">Gerar várias.</label>
-                <input type="radio" name="Tipo" id="RecorrenteMensal" value="2"
-                    @(Model.Tipo == TipoCadastroDespesa.RecorrenteMensal ? "checked='checked'" : "") />
-                <label for="RecorrenteMensal" class="control-label">Recorrente mensal</label>
-            </div>
-            <div class="float-start @Model.ObterCssTipoCadastro()" id="campos-tipo-gerar-varias">
-                Gerar para  
-                <input asp-for="QtdMeses" class="form-control" type="number" 
-                    style="display:inline-block; width: 100px;" /> meses
-            </div>
+    <fieldset class="tipo-despesa-fieldset">
+        <legend>Tipo de despesa</legend>
+        <div class="opcoes-tipo-despesa">
+            <label class="opcao-tipo-despesa" for="Parcelado">
+                <input class="form-check-input" type="radio" name="Tipo" id="Parcelado"
+                       value="0" @(Model.Tipo == TipoCadastroDespesa.Parcelado ? "checked='checked'" : "") />
+                <span>Parcelado</span>
+            </label>
+            <label class="opcao-tipo-despesa" for="GerarVarias">
+                <input class="form-check-input" type="radio" name="Tipo" id="GerarVarias" value="1"
+                       @(Model.Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses ? "checked='checked'" : "") />
+                <span>Gerar várias</span>
+            </label>
+            <label class="opcao-tipo-despesa" for="RecorrenteMensal">
+                <input class="form-check-input" type="radio" name="Tipo" id="RecorrenteMensal" value="2"
+                       @(Model.Tipo == TipoCadastroDespesa.RecorrenteMensal ? "checked='checked'" : "") />
+                <span>Recorrente mensal</span>
+            </label>
+            <label class="opcao-tipo-despesa" for="Cartao">
+                <input class="form-check-input" type="radio" name="Tipo" id="Cartao" value="3"
+                       @(Model.Tipo == TipoCadastroDespesa.Cartao ? "checked='checked'" : "") />
+                <span>Cartão</span>
+            </label>
         </div>
+    </fieldset>
+    <div class="@Model.ObterCssTipoCadastro()" id="campos-tipo-gerar-varias">
+        <label asp-for="QtdMeses">Gerar para</label>
+        <input asp-for="QtdMeses" class="form-control" type="number" min="1" /> meses
+    </div>
+</div>
+<div id="itens-cartao" class="visually-hidden">
+    <h6>Itens da fatura</h6>
+    <div id="lista-itens-cartao"></div>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="adicionar-item-cartao">
+        <i class="fa fa-plus" aria-hidden="true"></i>
+        Adicionar item
+    </button>
+    <div id="total-fatura-cartao" class="fatura-cartao-total visually-hidden" aria-live="polite">
+        <span>Total da fatura</span>
+        <output id="total-itens-cartao">R$ 0,00</output>
     </div>
 </div>
 
@@ -56,9 +76,9 @@
         <span asp-validation-for="Vencimento" class="text-danger"></span>
     </div>
 </div> 
-<div class="form-group">
+<div class="form-group" id="usuarios-envolvidos-normal">
     <label asp-for="UsuariosEnvolvidos" class="control-label">Usuários Envolvidos</label>
-    <select asp-for="UsuariosEnvolvidos"  multiple class="form-control" asp-items="ViewBag.UsuariosDisponiveis">
+    <select asp-for="UsuariosEnvolvidos"  multiple class="form-control" asp-items="ViewBag.UsuariosDisponiveis" data-default-user="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
     </select>
     <span asp-validation-for="UsuariosEnvolvidos" class="text-danger"></span>
 </div>

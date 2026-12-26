@@ -177,6 +177,7 @@ namespace PersonalHub.Web.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Cadastro(CadastroDespesaViewModel model)
         {
+            await ValidarResponsaveisCartao(model);
             ViewBag.TemErros = !ModelState.IsValid;
 
             if (!ModelState.IsValid) 
@@ -194,6 +195,7 @@ namespace PersonalHub.Web.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Cadastrar(CadastroDespesaViewModel model)
         {
+            await ValidarResponsaveisCartao(model);
             if (!ModelState.IsValid)
             {
                 return Json(new
@@ -212,6 +214,12 @@ namespace PersonalHub.Web.Controllers
 
         private async Task<Despesa> CadastrarDespesa(CadastroDespesaViewModel model)
         {
+            if (model.Tipo == TipoCadastroDespesa.Cartao)
+            {
+                model.UsuariosEnvolvidos = model.ItensCartao.Select(i => i.UsuarioId).Distinct().ToList();
+                model.QtdParcelas = 1;
+                model.ValorParcela = model.ItensCartao.Sum(i => i.Valor);
+            }
             model.QtdParcelas = model.Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses ? 1 : model.QtdParcelas;
 
             List<Tag> tagsEncontradas = await _context.Tags.Where(tagAtual => model.Tags.Contains(tagAtual.Nome)).ToListAsync();
@@ -236,6 +244,11 @@ namespace PersonalHub.Web.Controllers
                 ? Despesa.CriarRecorrente(model)
                 : Despesa.Criar(model);
 
+            if (model.Tipo == TipoCadastroDespesa.Cartao)
+            {
+                despesa.DefinirItensFaturaCartao(model.ItensCartao.Select(i => new ItemFaturaCartao { Titulo = i.Titulo.Trim(), Valor = i.Valor, UsuarioId = i.UsuarioId }).ToList());
+            }
+
             if (model.Tipo == TipoCadastroDespesa.GerarParaOsProximosMeses)
             {
                 string padraoTitulo = despesa.Titulo ?? string.Empty;
@@ -258,6 +271,15 @@ namespace PersonalHub.Web.Controllers
             await _context.SaveChangesAsync();
 
             return despesa;
+        }
+
+        private async Task ValidarResponsaveisCartao(CadastroDespesaViewModel model)
+        {
+            if (model.Tipo != TipoCadastroDespesa.Cartao) return;
+            List<string> idsInformados = model.ItensCartao.Select(i => i.UsuarioId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+            List<string> idsExistentes = await _context.Users.Where(u => idsInformados.Contains(u.Id)).Select(u => u.Id).ToListAsync();
+            if (idsExistentes.Count != idsInformados.Count || model.ItensCartao.Any(i => string.IsNullOrWhiteSpace(i.UsuarioId)))
+                ModelState.AddModelError(nameof(model.ItensCartao), "Um ou mais responsáveis não são usuários válidos.");
         }
 
         public async Task<IActionResult> Edicao(int? id)

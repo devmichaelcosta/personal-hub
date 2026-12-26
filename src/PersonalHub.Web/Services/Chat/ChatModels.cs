@@ -235,7 +235,8 @@ public sealed record ChatMensagemDto(
     DateTime CriadaEm,
     IReadOnlyList<ChatRascunho>? Rascunhos,
     ChatPayloadConsulta? Consulta,
-    IReadOnlyList<ChatEdicaoRascunho>? Edicoes = null);
+    IReadOnlyList<ChatEdicaoRascunho>? Edicoes = null,
+    Guid? RequestId = null);
 
 public sealed record ChatRespostaDto(
     bool Sucesso,

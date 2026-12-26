@@ -34,6 +34,8 @@ public class ValidarDocumentoDiagramaTestes
     [InlineData("""{"version":1,"cells":[{"id":"x","type":"action","x":0,"y":0,"width":100,"height":50,"fill":"url(javascript:alert(1))"}]}""")]
     [InlineData("""{"version":1,"cells":[{"id":"x","type":"action","x":0,"y":0,"width":100,"height":50,"labelColor":"url(javascript:alert(1))"}]}""")]
     [InlineData("""{"version":1,"cells":[{"id":"x","type":"action","x":0,"y":0,"width":100,"height":50},{"id":"f","type":"flow","sourceId":"x","targetId":"ausente"}]}""")]
+    [InlineData("""{"version":1,"cells":[{"id":"lane","type":"lane","x":0,"y":0,"width":300,"height":200},{"id":"action","type":"action","x":40,"y":60,"width":164,"height":72},{"id":"f","type":"flow","sourceId":"lane","targetId":"action"}]}""")]
+    [InlineData("""{"version":1,"cells":[{"id":"action","type":"action","x":40,"y":60,"width":164,"height":72},{"id":"lane","type":"lane","x":0,"y":0,"width":300,"height":200},{"id":"f","type":"flow","sourceId":"action","targetId":"lane"}]}""")]
     public void TryNormalize_DocumentoInvalidoEhRejeitado(string documento)
     {
         bool valido = ValidarDocumentoDiagrama.TryNormalize(documento, out string normalizado);

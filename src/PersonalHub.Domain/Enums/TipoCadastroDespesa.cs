@@ -4,6 +4,7 @@ namespace PersonalHub.Domain.Enums
     {
         Parcelado,
         GerarParaOsProximosMeses,
-        RecorrenteMensal
+        RecorrenteMensal,
+        Cartao
     }
 }
