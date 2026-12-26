@@ -1,0 +1,81 @@
+@model IReadOnlyList<PersonalHub.Domain.Entidades.DiagramaAtividade>
+
+@{
+    ViewData["Title"] = "Diagramas de atividade";
+}
+
+<section class="dashboard-shell diagram-list-shell">
+    <div class="dashboard-title">
+        <div>
+            <span class="section-kicker">Modelagem visual</span>
+            <h1>Diagramas de atividade</h1>
+            <p>Organize ações, decisões e fluxos em um canvas editável.</p>
+        </div>
+        <form asp-action="Criar" method="post" class="diagram-create-form">
+            @Html.AntiForgeryToken()
+            <label class="visually-hidden" for="novo-diagrama-titulo">Nome do novo diagrama</label>
+            <input id="novo-diagrama-titulo" class="form-control" type="text" name="titulo"
+                   maxlength="120" placeholder="Nome do diagrama" required />
+            <button class="btn btn-accent" type="submit">
+                <i class="fa fa-plus" aria-hidden="true"></i>
+                <span>Novo diagrama</span>
+            </button>
+        </form>
+    </div>
+
+    @if (TempData["Erro"] is string erro)
+    {
+        <div class="alert alert-danger" role="alert">@erro</div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="card dashboard-card diagram-empty-state">
+            <div class="card-body">
+                <span class="diagram-empty-icon"><i class="fa fa-sitemap" aria-hidden="true"></i></span>
+                <h2>Seu primeiro fluxo começa aqui</h2>
+                <p>Crie um diagrama para mapear atividades, decisões e caminhos alternativos.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="diagram-card-grid">
+            @foreach (var diagrama in Model)
+            {
+                <article class="card dashboard-card diagram-card">
+                    <a class="diagram-card-open" asp-action="Editor" asp-route-id="@diagrama.Id">
+                        <span class="diagram-card-icon"><i class="fa fa-sitemap" aria-hidden="true"></i></span>
+                        <span class="diagram-card-content">
+                            <strong>@diagrama.Titulo</strong>
+                            <small>Atualizado em @diagrama.AtualizadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                        </span>
+                        <i class="fa fa-arrow-right diagram-card-arrow" aria-hidden="true"></i>
+                    </a>
+                    <div class="diagram-card-actions">
+                        <form asp-action="Renomear" method="post" class="diagram-rename-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@diagrama.Id" />
+                            <label class="visually-hidden" for="titulo-@diagrama.Id">Novo nome</label>
+                            <input id="titulo-@diagrama.Id" class="form-control form-control-sm" type="text"
+                                   name="titulo" value="@diagrama.Titulo" maxlength="120" required />
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">Renomear</button>
+                        </form>
+                        <form asp-action="Excluir" method="post" class="diagram-delete-form"
+                              data-diagram-title="@diagrama.Titulo">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@diagrama.Id" />
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Excluir @diagrama.Titulo">
+                                <i class="fa fa-trash" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/diagramas/lista.js" asp-append-version="true"></script>
+}

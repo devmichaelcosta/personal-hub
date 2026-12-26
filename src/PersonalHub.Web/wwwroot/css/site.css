@@ -128,6 +128,22 @@
     color-scheme: dark;
 }
 
+:root {
+    --diagram-canvas-bg: #07100c;
+    --diagram-grid: rgba(126, 154, 139, 0.2);
+    --diagram-label-bg: #0b1512;
+    --diagram-label-border: #294538;
+    --diagram-label-text: #f1f5f3;
+}
+
+:root[data-theme="light"] {
+    --diagram-canvas-bg: #f7faf8;
+    --diagram-grid: rgba(78, 110, 92, 0.2);
+    --diagram-label-bg: #ffffff;
+    --diagram-label-border: #a8cabc;
+    --diagram-label-text: #12201a;
+}
+
 html {
     font-size: 14px;
     position: relative;
@@ -1437,6 +1453,605 @@ a:hover {
     box-shadow: inset 0 0 0 1px rgba(0, 229, 212, 0.08) !important;
 }
 
+.diagram-list-shell {
+    padding-bottom: 2rem;
+}
+
+.diagram-create-form {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: min(440px, 100%);
+}
+
+.diagram-create-form .form-control {
+    min-width: 180px;
+    min-height: 42px;
+    border-color: var(--app-border);
+    background: var(--app-surface-soft);
+    color: var(--app-text);
+}
+
+.diagram-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+}
+
+.diagram-card {
+    overflow: hidden;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-card);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+.diagram-card-open {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-height: 106px;
+    padding: 1.15rem;
+    color: var(--app-text);
+    text-decoration: none;
+}
+
+.diagram-card-open:hover,
+.diagram-card-open:focus-visible {
+    color: var(--app-text);
+    background: var(--app-surface-hover);
+}
+
+.diagram-card-icon,
+.diagram-empty-icon {
+    display: grid;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid var(--border-secondary);
+    border-radius: 12px;
+    color: var(--cyan-primary);
+    background: var(--app-primary-soft);
+    font-size: 1.15rem;
+}
+
+.diagram-card-content {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+}
+
+.diagram-card-content strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.diagram-card-content small {
+    color: var(--app-muted);
+}
+
+.diagram-card-arrow {
+    margin-left: auto;
+    color: var(--app-muted);
+}
+
+.diagram-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--app-border);
+}
+
+.diagram-rename-form {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 0.4rem;
+}
+
+.diagram-rename-form .form-control {
+    min-width: 0;
+    border-color: var(--app-border);
+    background: var(--app-surface-soft);
+    color: var(--app-text);
+}
+
+.diagram-delete-form {
+    margin: 0;
+}
+
+.diagram-empty-state {
+    padding: 3rem 1.5rem;
+    border: 1px dashed var(--app-border);
+    background: var(--app-surface);
+    text-align: center;
+}
+
+.diagram-empty-icon {
+    margin: 0 auto 1rem;
+    width: 56px;
+    height: 56px;
+    font-size: 1.4rem;
+}
+
+.diagram-empty-state h2 {
+    font-size: 1.2rem;
+}
+
+.diagram-empty-state p {
+    margin-bottom: 0;
+    color: var(--app-muted);
+}
+
+.diagram-editor-shell {
+    display: grid;
+    align-content: start;
+    gap: 0.85rem;
+    min-height: calc(100vh - 128px);
+    padding-bottom: 0.75rem;
+}
+
+.diagram-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-card);
+    background: var(--app-surface);
+}
+
+.diagram-editor-heading,
+.diagram-editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.diagram-editor-actions .btn:disabled {
+    opacity: 0.45;
+}
+
+.diagram-back-link {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-control);
+    color: var(--app-text);
+    text-decoration: none;
+}
+
+.diagram-back-link:hover,
+.diagram-back-link:focus-visible {
+    border-color: var(--cyan-primary);
+    color: var(--cyan-primary);
+}
+
+.diagram-title-input {
+    width: min(44vw, 420px);
+    padding: 0.15rem 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--app-text);
+    font-size: 1.1rem;
+    font-weight: 750;
+}
+
+.diagram-title-input:focus-visible {
+    box-shadow: 0 2px 0 var(--cyan-primary);
+}
+
+.diagram-save-status {
+    display: block;
+    color: var(--app-muted);
+    font-size: 0.75rem;
+}
+
+.diagram-save-status.is-saving {
+    color: var(--cyan-primary);
+}
+
+.diagram-save-status.is-error {
+    color: var(--danger);
+}
+
+.diagram-editor-workspace {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: min(720px, calc(100vh - 210px));
+    min-height: 500px;
+    overflow: hidden;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-card);
+    background: var(--app-surface);
+}
+
+.diagram-palette {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1rem;
+    border-right: 1px solid var(--app-border);
+    background: var(--app-surface);
+}
+
+.diagram-palette-heading {
+    margin-bottom: 0.5rem;
+}
+
+.diagram-palette-heading p,
+.diagram-editor-hint {
+    margin: 0.4rem 0 0;
+    color: var(--app-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+.diagram-tool {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 42px;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--app-text);
+    text-align: left;
+}
+
+.diagram-tool:hover,
+.diagram-tool:focus-visible,
+.diagram-tool.is-active {
+    border-color: var(--border-secondary);
+    outline: none;
+    background: var(--app-primary-soft);
+    color: var(--cyan-primary);
+}
+
+.diagram-tool-symbol {
+    display: inline-block;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 20px;
+    border: 2px solid var(--green-primary);
+    background: var(--bg-secondary);
+}
+
+.diagram-symbol-initial,
+.diagram-symbol-final {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+    border-radius: 50%;
+}
+
+.diagram-symbol-initial {
+    background: var(--green-primary);
+}
+
+.diagram-symbol-final {
+    box-shadow: inset 0 0 0 4px var(--bg-secondary);
+}
+
+.diagram-symbol-action {
+    border-radius: 7px;
+}
+
+.diagram-symbol-decision {
+    width: 19px;
+    height: 19px;
+    flex-basis: 19px;
+    margin: 0 4px;
+    transform: rotate(45deg);
+}
+
+.diagram-symbol-lane {
+    height: 24px;
+    border-style: dashed;
+    background: transparent;
+}
+
+.diagram-properties {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--app-border);
+}
+
+.diagram-properties label {
+    margin-top: 0.25rem;
+    color: var(--app-muted);
+    font-size: 0.78rem;
+}
+
+.diagram-properties .form-control {
+    border-color: var(--app-border);
+    background: var(--app-surface-soft);
+    color: var(--app-text);
+}
+
+.diagram-color-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+}
+
+.diagram-color-property {
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+}
+
+.diagram-color-property[hidden] {
+    display: none;
+}
+
+.diagram-color-property .form-control-color {
+    width: 100%;
+    height: 38px;
+}
+
+.diagram-properties .btn {
+    margin-top: 0.4rem;
+}
+
+.diagram-editor-hint {
+    margin-top: auto;
+    padding-top: 1rem;
+}
+
+.diagram-canvas-region {
+    position: relative;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--diagram-canvas-bg);
+}
+
+.diagram-canvas {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+}
+
+.diagram-canvas.is-panning {
+    cursor: grabbing;
+}
+
+.diagram-svg {
+    display: block;
+    background: var(--diagram-canvas-bg);
+    user-select: none;
+}
+
+.diagram-grid-dot {
+    fill: color-mix(in srgb, var(--app-text) 24%, transparent);
+}
+
+.diagram-node {
+    cursor: move;
+}
+
+.diagram-node-label,
+.diagram-lane-label {
+    fill: var(--app-text);
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.diagram-lane-label {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.diagram-flow {
+    cursor: pointer;
+}
+
+.diagram-flow-line {
+    pointer-events: stroke;
+}
+
+.diagram-flow.is-selected .diagram-flow-line,
+.diagram-node.is-selected > rect,
+.diagram-node.is-selected > circle,
+.diagram-node.is-selected > polygon {
+    filter: drop-shadow(0 0 5px var(--cyan-primary));
+}
+
+.diagram-node.is-selected > rect,
+.diagram-node.is-selected > circle,
+.diagram-node.is-selected > polygon {
+    stroke: var(--cyan-primary);
+    stroke-width: 3;
+}
+
+.diagram-flow.is-selected .diagram-flow-line {
+    stroke: var(--cyan-primary);
+    stroke-width: 4;
+}
+
+.diagram-flow-label-bg {
+    fill: var(--diagram-label-bg);
+    stroke: var(--diagram-label-border);
+}
+
+.diagram-flow-label {
+    fill: var(--diagram-label-text);
+    font-size: 12px;
+    font-weight: 600;
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.diagram-connect-handle {
+    cursor: crosshair;
+    fill: var(--cyan-primary);
+    stroke: var(--app-surface);
+    stroke-width: 2;
+}
+
+.diagram-connect-plus {
+    stroke: var(--app-surface);
+    stroke-width: 1.5;
+}
+
+.diagram-connection-preview {
+    fill: none;
+    stroke: var(--cyan-primary);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.diagram-canvas-zoom {
+    position: absolute;
+    right: 0.8rem;
+    bottom: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-control);
+    background: var(--app-surface);
+    color: var(--app-text);
+}
+
+.diagram-canvas-zoom button {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--app-text);
+    font-size: 1.2rem;
+}
+
+.diagram-canvas-zoom button:hover,
+.diagram-canvas-zoom button:focus-visible {
+    outline: 1px solid var(--cyan-primary);
+    color: var(--cyan-primary);
+}
+
+.diagram-canvas-zoom span {
+    min-width: 44px;
+    text-align: center;
+    font-size: 0.75rem;
+}
+
+@media (max-width: 850px) {
+    .diagram-editor-shell {
+        min-height: 0;
+    }
+
+    .diagram-editor-workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+        min-height: 0;
+    }
+
+    .diagram-palette {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: 0.35rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--app-border);
+    }
+
+    .diagram-palette-heading,
+    .diagram-editor-hint {
+        grid-column: 1 / -1;
+    }
+
+    .diagram-tool {
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.45rem;
+        font-size: 0.8rem;
+    }
+
+    .diagram-properties {
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
+        margin: 0;
+        padding-top: 0.6rem;
+    }
+
+    .diagram-color-controls {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .diagram-properties label {
+        margin: 0;
+    }
+
+    .diagram-properties .btn {
+        margin: 0;
+    }
+
+    .diagram-editor-hint {
+        margin-top: 0;
+        padding-top: 0.2rem;
+    }
+
+    .diagram-canvas-region,
+    .diagram-canvas {
+        height: auto;
+        min-height: 520px;
+    }
+}
+
+@media (max-width: 560px) {
+    .diagram-create-form {
+        align-items: stretch;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .diagram-editor-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .diagram-editor-actions {
+        width: 100%;
+    }
+
+    .diagram-editor-actions .btn {
+        flex: 1;
+    }
+
+    .diagram-title-input {
+        width: min(68vw, 360px);
+    }
+
+    .diagram-palette {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .diagram-properties .btn {
+        grid-column: 1 / -1;
+    }
+}
+
 .app-navbar .navbar-user:hover,
 .app-navbar .navbar-user:focus,
 .app-navbar .navbar-user.show,
@@ -2081,7 +2696,7 @@ main[role="main"],
 }
 
 /* Correcoes de alinhamento e estados compartilhados entre light/dark. */
-header,
+body > header,
 .app-navbar {
     position: relative;
     z-index: 4000;
@@ -6520,4 +7135,35 @@ body.app-design-system .swal2-html-container {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+:root[data-theme="light"] .app-navbar .brand-mark {
+    color: var(--cyan-primary) !important;
+    background: var(--bg-secondary) !important;
+    border-color: var(--app-border) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user.show,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user[aria-expanded="true"],
+:root[data-theme="light"] .app-navbar .navbar-user,
+:root[data-theme="light"] .app-navbar .navbar-user.show,
+:root[data-theme="light"] .app-navbar .navbar-user[aria-expanded="true"] {
+    color: var(--text-primary) !important;
+    background: var(--app-surface) !important;
+    background-color: var(--app-surface) !important;
+    border-color: var(--app-border) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:hover,
+:root[data-theme="light"] body.app-design-system .app-navbar .navbar-user:focus-visible,
+:root[data-theme="light"] .app-navbar .navbar-user:hover,
+:root[data-theme="light"] .app-navbar .navbar-user:focus,
+:root[data-theme="light"] .app-navbar .navbar-user:focus-visible {
+    color: var(--text-primary) !important;
+    background: var(--bg-surface-hover) !important;
+    background-color: var(--bg-surface-hover) !important;
+    border-color: var(--border-secondary) !important;
 }

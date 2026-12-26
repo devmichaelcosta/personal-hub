@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+    ModeloDiagrama,
+    criarDocumento,
+    criarFluxo,
+    serializarDocumento,
+    validarDocumento
+} from "../../src/PersonalHub.Web/wwwroot/js/diagramas/documento.mjs";
+import { calcularPontosFluxo } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/renderizador-svg.mjs";
+
+const paleta = {
+    fundo: "#102019",
+    borda: "#00d98b",
+    faixa: "#173329",
+    fluxo: "#ffffff",
+    texto: "#f1f5f3"
+};
+
+test("carrega e serializa o formato v1 sem perder cores, coordenadas ou vértices", () => {
+    const original = {
+        version: 1,
+        cells: [
+            {
+                id: "acao-a",
+                type: "action",
+                x: 145,
+                y: 275,
+                width: 164,
+                height: 72,
+                label: "Cor personalizada",
+                usesDefaultColors: false,
+                fill: "#123456",
+                stroke: "#654321"
+            },
+            {
+                id: "acao-b",
+                type: "action",
+                x: 390,
+                y: 275,
+                width: 164,
+                height: 72,
+                label: "Destino",
+                usesDefaultColors: true,
+                fill: "#102019",
+                stroke: "#00d98b"
+            },
+            {
+                id: "fluxo-a",
+                type: "flow",
+                sourceId: "acao-a",
+                targetId: "acao-b",
+                label: "[sim]",
+                usesDefaultColors: false,
+                stroke: "#abcdef",
+                vertices: [{ x: 320, y: 225 }]
+            }
+        ]
+    };
+
+    const documento = criarDocumento(JSON.stringify(original));
+
+    assert.deepEqual(documento, original);
+    assert.deepEqual(JSON.parse(serializarDocumento(documento)), original);
+});
+
+test("modelo move nós, cria conexões elegíveis e remove conexões do nó removido", () => {
+    const documento = criarDocumento();
+    const modelo = new ModeloDiagrama(documento);
+    modelo.adicionar({
+        id: "acao-a", type: "action", x: 10, y: 20, width: 164, height: 72,
+        label: "Origem", usesDefaultColors: true, fill: paleta.fundo, stroke: paleta.borda
+    });
+    modelo.adicionar({
+        id: "acao-b", type: "action", x: 240, y: 20, width: 164, height: 72,
+        label: "Destino", usesDefaultColors: true, fill: paleta.fundo, stroke: paleta.borda
+    });
+
+    assert.equal(modelo.mover("acao-a", 35, 45), true);
+    assert.deepEqual({ x: modelo.obter("acao-a").x, y: modelo.obter("acao-a").y }, { x: 35, y: 45 });
+    assert.ok(modelo.conectar("acao-a", "acao-b", paleta));
+    assert.equal(modelo.conectar("acao-a", "acao-a", paleta), null);
+    assert.equal(validarDocumento(modelo.documento), true);
+
+    modelo.remover("acao-a");
+    assert.equal(modelo.celulas.length, 1);
+    assert.equal(modelo.celulas[0].id, "acao-b");
+});
+
+test("rejeita referências quebradas e conexões com swimlanes", () => {
+    const documento = {
+        version: 1,
+        cells: [
+            {
+                id: "faixa-a", type: "lane", x: 0, y: 0, width: 390, height: 220,
+                label: "Equipe", fill: paleta.faixa, stroke: paleta.borda
+            },
+            {
+                id: "acao-a", type: "action", x: 40, y: 40, width: 164, height: 72,
+                label: "Ação", fill: paleta.fundo, stroke: paleta.borda
+            },
+            {
+                id: "fluxo-a", type: "flow", sourceId: "faixa-a", targetId: "acao-a",
+                label: "", stroke: paleta.fluxo, vertices: []
+            }
+        ]
+    };
+
+    assert.equal(validarDocumento(documento), false);
+});
+
+test("reconhece cores padrão em documentos antigos sem alterar células pelo getter", () => {
+    const modelo = new ModeloDiagrama(criarDocumento(JSON.stringify({
+        version: 1,
+        cells: [{
+            id: "acao-antiga", type: "action", x: 1, y: 2, width: 164, height: 72,
+            label: "Legado", fill: "#102019", stroke: "#00d98b"
+        }]
+    })));
+
+    assert.equal(modelo.obter("acao-antiga").usesDefaultColors, true);
+    modelo.obter("acao-antiga").x = 999;
+    assert.equal(modelo.celulas[0].x, 1);
+});
+
+test("usa fluxo branco por padrão e preserva estilos independentes de borda e label", () => {
+    const fluxo = criarFluxo("origem", "destino", paleta, { id: "fluxo-preto" });
+    assert.equal(fluxo.stroke, "#ffffff");
+    assert.equal(fluxo.usesDefaultStroke, true);
+
+    const modelo = new ModeloDiagrama(criarDocumento(JSON.stringify({
+        version: 1,
+        cells: [{
+            id: "acao-cor", type: "action", x: 1, y: 2, width: 164, height: 72,
+            usesDefaultFill: true, usesDefaultStroke: false, usesDefaultLabelColor: false,
+            fill: "#102019", stroke: "#ff8800", labelColor: "#ffffff"
+        }]
+    })));
+
+    assert.equal(modelo.obter("acao-cor").usesDefaultFill, true);
+    assert.equal(modelo.obter("acao-cor").usesDefaultStroke, false);
+    assert.equal(modelo.obter("acao-cor").stroke, "#ff8800");
+    assert.equal(modelo.obter("acao-cor").labelColor, "#ffffff");
+});
+
+test("recalcula as extremidades da seta na borda dos elementos movidos", () => {
+    const origem = { x: 0, y: 0, width: 100, height: 50 };
+    const destino = { x: 200, y: 0, width: 100, height: 50 };
+    let pontos = calcularPontosFluxo(origem, destino, []);
+    assert.deepEqual(pontos, [{ x: 100, y: 25 }, { x: 200, y: 25 }]);
+
+    destino.x = 250;
+    pontos = calcularPontosFluxo(origem, destino, []);
+    assert.deepEqual(pontos, [{ x: 100, y: 25 }, { x: 250, y: 25 }]);
+});

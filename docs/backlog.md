@@ -94,6 +94,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 - Concluído: implementar assistente completo de despesas por chat com IA local, incluindo consultas, relatórios, cadastro por texto/imagem e histórico persistente; confirmação individual ou em lote atômica; edição revisável da despesa inteira seguindo o fluxo do dashboard; proteção contra duplicidades em despesas, parcelas e ocorrências recorrentes; e detecção de propostas desatualizadas. Especificação em `docs/specs/chat-consulta-despesas.md`.
 - Concluído: corrigir a identificação de despesa na edição pelo chat quando o usuário informa o título atual após “de título”, inclusive entre aspas, e extrair corretamente valor monetário seguido de `€`.
+- Em andamento: reestruturar o editor de diagramas UML para SVG e JavaScript nativos, sem JointJS ou dependências pagas; manter o formato persistido v1 e as funcionalidades atuais, com módulos pequenos e responsabilidades separadas. Permitir editar preenchimento, cor da borda e cor dos labels; usar setas brancas por padrão e manter conexões presas aos elementos. Validar arraste, conexões, teclado, zoom/pan, histórico, temas e salvamento; remover referências e arquivos do JointJS.
 
 ### P2
 
