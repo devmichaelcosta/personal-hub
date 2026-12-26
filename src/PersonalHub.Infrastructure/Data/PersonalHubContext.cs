@@ -33,6 +33,7 @@ namespace PersonalHub.Infrastructure.Data
         public DbSet<Tarefa> Tarefas => Set<Tarefa>();
         public DbSet<ChatConversa> ChatConversas => Set<ChatConversa>();
         public DbSet<ChatMensagem> ChatMensagens => Set<ChatMensagem>();
+        public DbSet<DiagramaAtividade> DiagramasAtividade => Set<DiagramaAtividade>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -159,6 +160,22 @@ namespace PersonalHub.Infrastructure.Data
                 .HasIndex(e => new { e.ConversaId, e.RequestId, e.Papel })
                 .IsUnique()
                 .HasFilter("[RequestId] IS NOT NULL");
+
+            modelBuilder.Entity<DiagramaAtividade>()
+                .ToTable("DiagramasAtividade")
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<DiagramaAtividade>()
+                .Property(e => e.Titulo)
+                .HasMaxLength(120)
+                .IsRequired();
+            modelBuilder.Entity<DiagramaAtividade>()
+                .Property(e => e.DadosJson)
+                .IsRequired();
+            modelBuilder.Entity<DiagramaAtividade>()
+                .HasIndex(e => new { e.UsuarioId, e.AtualizadoEm });
         }
     }
 }
