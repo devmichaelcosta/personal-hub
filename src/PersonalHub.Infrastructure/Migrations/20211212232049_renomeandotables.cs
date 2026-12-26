@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace PersonalHub.Infrastructure.Migrations
 {
-    public partial class renomeandotables : Migration
+    public partial class RenomeandoTabelas : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {

@@ -31,6 +31,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: cobrir atualizacao de despesas com testes.
 - Concluido: ajustar resposta de exclusao de despesas na camada de aplicacao.
 - Concluido: consolidar a query de listagem/filtro de despesas entre MVC e camada de aplicacao.
+- Concluido: corrigir warnings CS8981 nas classes das migrations legadas sem alterar seus IDs ou operacoes.
 
 ## Features de produto
 

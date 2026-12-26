@@ -13,7 +13,7 @@ namespace PersonalHub.Infrastructure.Migrations
 {
     [DbContext(typeof(PersonalHubContext))]
     [Migration("20230521221015_asf")]
-    partial class asf
+    partial class Asf
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
