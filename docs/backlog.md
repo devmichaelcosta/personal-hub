@@ -37,7 +37,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 ## Features de produto
 
 - Concluído (protótipo visual): criar interface de cadastro rápido e acompanhamento de compras futuras com múltiplos links de lojas, preço-alvo e estado de verificação; persistência e verificação automática ficam para a implementação funcional.
-- Concluído (issue #25): implementar módulo completo de compras futuras, incluindo persistência, acompanhamento genérico de preços, histórico, isolamento por usuário, limites e proteções contra SSRF, e correção dos ícones nos links; migration aplicada apenas em `Despesas-dev`, testes automatizados e interface verificadas em claro/escuro e viewport móvel. Sem deploy.
+- Concluído (issue #25): implementar módulo completo de compras futuras, incluindo persistência, acompanhamento genérico de preços, histórico, isolamento por usuário, limites e proteções contra SSRF, e correção dos ícones nos links; migration aplicada apenas em `Despesas-dev`, testes automatizados (incluindo validação de preço em `pt-BR`) e interface verificadas em claro/escuro e viewport móvel. Sem deploy.
 
 - Concluído: cadastrar faturas pontuais de cartão com itens, responsáveis e detalhamento no dashboard, respeitando o filtro de usuários e preservando os valores decimais enviados na cultura `pt-BR` (issue #3).
 
