@@ -1,5 +1,6 @@
-using System.Net;
-using System.Net.Http;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using PersonalHub.Web.Services.ComprasFuturas;
@@ -11,14 +12,34 @@ public class ComprasFuturasExtratorPrecoTestes
 {
     private readonly ExtratorPrecoHtml _extrator = new();
 
-    [Fact]
-    public void Leitor_DeveDescompactarRespostasGzipDeflateEBrotli()
+    [Theory]
+    [InlineData("gzip")]
+    [InlineData("deflate")]
+    [InlineData("br")]
+    public void Leitor_DeveDescompactarCorpoComprimido(string codificacao)
     {
-        using SocketsHttpHandler handler = LeitorPrecoPagina.CriarHandler();
+        const string html = "<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"offers\":{\"@type\":\"Offer\",\"price\":149.9}}</script></html>";
+        using MemoryStream comprimido = new();
+        using (Stream compressor = codificacao switch
+        {
+            "gzip" => new GZipStream(comprimido, CompressionMode.Compress, leaveOpen: true),
+            "deflate" => new DeflateStream(comprimido, CompressionMode.Compress, leaveOpen: true),
+            "br" => new BrotliStream(comprimido, CompressionMode.Compress, leaveOpen: true),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(codificacao))
+        })
+        {
+            compressor.Write(Encoding.UTF8.GetBytes(html));
+        }
 
-        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.GZip));
-        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.Deflate));
-        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.Brotli));
+        using Stream descompactado = LeitorPrecoPagina.DescompactarConteudo(
+            new MemoryStream(comprimido.ToArray()),
+            [codificacao]);
+        using StreamReader reader = new(descompactado, Encoding.UTF8);
+
+        ResultadoLeituraPreco resultado = _extrator.Extrair(reader.ReadToEnd());
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(149.90m, resultado.Preco);
     }
 
     [Fact]

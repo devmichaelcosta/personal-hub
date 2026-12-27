@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -19,13 +20,13 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
         _httpClient = new HttpClient(CriarHandler()) { Timeout = TimeSpan.FromSeconds(15) };
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalHubPriceMonitor/1.0 (+local price tracking)");
         _httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/ld+json;q=0.9,*/*;q=0.5");
+        _httpClient.DefaultRequestHeaders.AcceptEncoding.ParseAdd("gzip, deflate, br");
     }
 
     internal static SocketsHttpHandler CriarHandler() =>
         new()
         {
             AllowAutoRedirect = false,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
             ConnectTimeout = TimeSpan.FromSeconds(8),
             PooledConnectionLifetime = TimeSpan.FromMinutes(3),
             ConnectCallback = ConectarEmEnderecoPublicoAsync
@@ -59,10 +60,9 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
 
                 if (!response.IsSuccessStatusCode)
                     return Falha($"A loja respondeu com HTTP {(int)response.StatusCode}.");
-                if (response.Content.Headers.ContentLength > LimiteBytes)
-                    return Falha("A página excede o limite de tamanho permitido.");
 
-                await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using Stream streamOriginal = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using Stream stream = DescompactarConteudo(streamOriginal, response.Content.Headers.ContentEncoding);
                 using MemoryStream conteudo = new();
                 byte[] buffer = new byte[8192];
                 int total = 0;
@@ -94,9 +94,31 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
             {
                 return Falha("A página retornou um redirecionamento inválido.");
             }
+            catch (InvalidDataException)
+            {
+                return Falha("A loja retornou conteúdo comprimido inválido ou não suportado.");
+            }
         }
 
         return Falha("Não foi possível verificar a oferta.");
+    }
+
+    internal static Stream DescompactarConteudo(Stream stream, IEnumerable<string> codificacoes)
+    {
+        Stream resultado = stream;
+        foreach (string codificacao in codificacoes.Reverse())
+        {
+            resultado = codificacao.ToLowerInvariant() switch
+            {
+                "gzip" => new GZipStream(resultado, CompressionMode.Decompress),
+                "deflate" => new DeflateStream(resultado, CompressionMode.Decompress),
+                "br" => new BrotliStream(resultado, CompressionMode.Decompress),
+                "identity" => resultado,
+                _ => throw new InvalidDataException($"Codificação de conteúdo não suportada: {codificacao}.")
+            };
+        }
+
+        return resultado;
     }
 
     private static async Task AguardarIntervaloHostAsync(string host, CancellationToken cancellationToken)
