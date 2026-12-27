@@ -9,7 +9,7 @@ public sealed class CadastroCompraFuturaViewModel
     [Display(Name = "Nome do produto")]
     public string? NomeProduto { get; set; }
 
-    [Range(typeof(decimal), "0.01", "100000000", ErrorMessage = "Informe um preço-alvo maior que zero.")]
+    [Range(0.01, 100000000, ErrorMessage = "Informe um preço-alvo maior que zero.")]
     [Display(Name = "Preço-alvo")]
     public decimal? PrecoAlvo { get; set; }
 

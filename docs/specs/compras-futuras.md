@@ -38,4 +38,4 @@ Leituras automáticas são agendadas no máximo uma vez por dia por link. A fila
 
 ## Validação
 
-Os testes unitários cobrem JSON-LD, metadados, elemento de preço, ausência de preço e bloqueio de destinos locais. Testes de integração em bancos SQL descartáveis cobrem o fluxo de cadastro, verificação com histórico, edição, inclusão/remoção de links, estados e isolamento entre usuários. O banco local de desenvolvimento usa a migration `ComprasFuturas`; não é necessário armazenar segredos ou URLs de teste no repositório.
+Os testes unitários cobrem JSON-LD, metadados, elemento de preço, ausência de preço, bloqueio de destinos locais e validação do preço-alvo sob cultura `pt-BR` com o campo preenchido ou vazio. Testes de integração em bancos SQL descartáveis cobrem o fluxo de cadastro, verificação com histórico, edição, inclusão/remoção de links, estados e isolamento entre usuários. O banco local de desenvolvimento usa a migration `ComprasFuturas`; não é necessário armazenar segredos ou URLs de teste no repositório.
