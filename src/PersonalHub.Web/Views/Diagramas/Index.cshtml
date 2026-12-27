@@ -1,23 +1,34 @@
-@model IReadOnlyList<PersonalHub.Domain.Entidades.DiagramaAtividade>
+@using PersonalHub.Domain.Entidades
+@model IReadOnlyList<Diagrama>
 
 @{
-    ViewData["Title"] = "Diagramas de atividade";
+    ViewData["Title"] = "Diagramas";
+    var tipos = Html.GetEnumSelectList<TipoDiagrama>().ToList();
+    var filtro = ViewData["FiltroTipo"] as TipoDiagrama?;
+    var filtroValor = filtro.HasValue ? ((int)filtro.Value).ToString() : null;
 }
 
 <section class="dashboard-shell diagram-list-shell">
     <div class="dashboard-title">
         <div>
             <span class="section-kicker">Modelagem visual</span>
-            <h1>Diagramas de atividade</h1>
-            <p>Organize ações, decisões e fluxos em um canvas editável.</p>
+            <h1>Diagramas</h1>
+            <p>Modele atividades UML ou desenhe a arquitetura de um sistema.</p>
         </div>
         <form asp-action="Criar" method="post" class="diagram-create-form">
             @Html.AntiForgeryToken()
-            <label class="visually-hidden" for="novo-diagrama-titulo">Nome do novo diagrama</label>
-            <input id="novo-diagrama-titulo" class="form-control" type="text" name="titulo"
-                   maxlength="120" placeholder="Nome do diagrama" required />
+            <div>
+                <label for="novo-diagrama-tipo">Tipo de diagrama</label>
+                <select id="novo-diagrama-tipo" class="form-select" name="tipo" required asp-items="tipos">
+                    <option value="">Selecione o tipo</option>
+                </select>
+            </div>
+            <div>
+                <label for="novo-diagrama-titulo">Nome</label>
+                <input id="novo-diagrama-titulo" class="form-control" type="text" name="titulo"
+                       maxlength="120" placeholder="Nome do diagrama" required />
+            </div>
             <button class="btn btn-accent" type="submit">
-                <i class="fa fa-plus" aria-hidden="true"></i>
                 <span>Novo diagrama</span>
             </button>
         </form>
@@ -28,13 +39,22 @@
         <div class="alert alert-danger" role="alert">@erro</div>
     }
 
+    <nav class="diagram-filters" aria-label="Filtrar diagramas por tipo">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index"
+           aria-current="@(filtroValor is null ? "page" : null)">Todos</a>
+        @foreach (var tipo in tipos)
+        {
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-tipo="@tipo.Value"
+               aria-current="@(filtroValor == tipo.Value ? "page" : null)">@tipo.Text</a>
+        }
+    </nav>
+
     @if (Model.Count == 0)
     {
         <div class="card dashboard-card diagram-empty-state">
             <div class="card-body">
-                <span class="diagram-empty-icon"><i class="fa fa-sitemap" aria-hidden="true"></i></span>
-                <h2>Seu primeiro fluxo começa aqui</h2>
-                <p>Crie um diagrama para mapear atividades, decisões e caminhos alternativos.</p>
+                <h2>@(filtro.HasValue ? "Nenhum diagrama deste tipo" : "Crie seu primeiro diagrama")</h2>
+                <p>Escolha um tipo e um nome para começar.</p>
             </div>
         </div>
     }
@@ -45,12 +65,12 @@
             {
                 <article class="card dashboard-card diagram-card">
                     <a class="diagram-card-open" asp-action="Editor" asp-route-id="@diagrama.Id">
-                        <span class="diagram-card-icon"><i class="fa fa-sitemap" aria-hidden="true"></i></span>
                         <span class="diagram-card-content">
                             <strong>@diagrama.Titulo</strong>
+                            <span class="diagram-type">@Html.DisplayFor(_ => diagrama.Tipo)</span>
                             <small>Atualizado em @diagrama.AtualizadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
                         </span>
-                        <i class="fa fa-arrow-right diagram-card-arrow" aria-hidden="true"></i>
+                        <span class="diagram-card-arrow" aria-hidden="true">→</span>
                     </a>
                     <div class="diagram-card-actions">
                         <form asp-action="Renomear" method="post" class="diagram-rename-form">
@@ -66,7 +86,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@diagrama.Id" />
                             <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Excluir @diagrama.Titulo">
-                                <i class="fa fa-trash" aria-hidden="true"></i>
+                                Excluir
                             </button>
                         </form>
                     </div>
@@ -74,6 +94,7 @@
             }
         </div>
     }
+
 </section>
 
 @section Scripts {

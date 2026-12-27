@@ -1,4 +1,23 @@
+import { ehAgrupador, ehNoCircular, ehConectavel } from "./tipos-diagrama.mjs";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+export function criarIconeNo(tipo, definicao) {
+    const icone = criarSvg("svg", {
+        class: "diagram-tool-symbol",
+        viewBox: "0 0 24 24",
+        "aria-hidden": "true"
+    });
+    icone.append(criarSvg("path", {
+        d: definicao.icone,
+        fill: definicao.solido ? "currentColor" : "none",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round",
+        ...(ehAgrupador(tipo) ? { "stroke-dasharray": "3 2" } : {})
+    }));
+    return icone;
+}
 
 export class RenderizadorSvg {
     #canvas;
@@ -15,7 +34,7 @@ export class RenderizadorSvg {
         this.#svg = criarSvg("svg", {
             class: "diagram-svg",
             role: "img",
-            "aria-label": "Diagrama de atividade"
+            "aria-label": "Diagrama"
         });
         this.#svg.setAttribute("width", "100%");
         this.#svg.setAttribute("height", "100%");
@@ -86,9 +105,9 @@ export class RenderizadorSvg {
             }));
         }
 
-        celulas.filter((celula) => celula.type === "lane").forEach((faixa) =>
+        celulas.filter((celula) => ehAgrupador(celula.type)).forEach((faixa) =>
             this.#camadaFaixas.append(criarNoSvg(faixa, estado)));
-        celulas.filter((celula) => celula.type !== "lane" && celula.type !== "flow").forEach((no) =>
+        celulas.filter((celula) => !ehAgrupador(celula.type) && celula.type !== "flow").forEach((no) =>
             this.#camadaNos.append(criarNoSvg(no, estado)));
     }
 
@@ -147,22 +166,54 @@ export class RenderizadorSvg {
 }
 
 function criarNoSvg(no, estado) {
+    const agrupador = ehAgrupador(no.type);
+    const transformacao = no.type === "line"
+        ? `translate(${no.x} ${no.y}) rotate(${no.rotation ?? 0} ${no.width / 2} ${no.height / 2})`
+        : `translate(${no.x} ${no.y})`;
     const grupo = criarSvg("g", {
         class: `diagram-node diagram-node-${no.type}${no.id === estado.selecionadoId ? " is-selected" : ""}`,
-        transform: `translate(${no.x} ${no.y})`,
+        transform: transformacao,
         "data-cell-id": no.id,
         tabindex: no.id === estado.selecionadoId ? "0" : "-1"
     });
     const padrao = estado.paleta;
     const corBorda = (no.usesDefaultStroke ?? no.usesDefaultColors) ? padrao.borda : no.stroke;
     const corFundo = (no.usesDefaultFill ?? no.usesDefaultColors)
-        ? (no.type === "lane" ? padrao.faixa : padrao.fundo)
+        ? (agrupador ? padrao.faixa : padrao.fundo)
         : no.fill;
     const corTexto = no.usesDefaultLabelColor === false ? no.labelColor : padrao.texto;
 
-    if (no.type === "initial") {
+    if (no.type === "line") {
+        grupo.append(criarSvg("rect", {
+            x: "0",
+            y: "0",
+            width: String(no.width),
+            height: String(no.height),
+            fill: "transparent",
+            stroke: "transparent"
+        }));
+        grupo.append(criarSvg("line", {
+            x1: "0",
+            y1: String(no.height / 2),
+            x2: String(no.width),
+            y2: String(no.height / 2),
+            stroke: corBorda,
+            "stroke-width": String(no.strokeWidth ?? 2),
+            "stroke-linecap": "round",
+            class: "diagram-separator-line"
+        }));
+    } else if (no.type === "text") {
+        grupo.append(criarSvg("rect", {
+            x: "0",
+            y: "0",
+            width: String(no.width),
+            height: String(no.height),
+            fill: "transparent",
+            stroke: "transparent"
+        }));
+    } else if (no.type === "initial") {
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(no.width, no.height) / 2 - 2),
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(raioNoCircular(no)),
             fill: corBorda, stroke: corBorda, "stroke-width": "2"
         }));
         grupo.append(criarSvg("circle", {
@@ -171,12 +222,12 @@ function criarNoSvg(no, estado) {
         }));
     } else if (no.type === "final") {
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(no.width, no.height) / 2 - 3),
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(raioNoCircular(no)),
             fill: no.usesDefaultColors ? "transparent" : corFundo,
             stroke: corBorda, "stroke-width": "4"
         }));
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: "12",
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(12, raioNoCircular(no) * 0.6)),
             fill: corBorda
         }));
     } else if (no.type === "decision") {
@@ -187,27 +238,51 @@ function criarNoSvg(no, estado) {
     } else {
         grupo.append(criarSvg("rect", {
             x: "1", y: "1", width: String(no.width - 2), height: String(no.height - 2),
-            rx: no.type === "lane" ? "10" : "16",
+            rx: agrupador ? "10" : "16",
             fill: corFundo,
             stroke: corBorda,
             "stroke-width": "2",
-            ...(no.type === "lane" ? { "stroke-dasharray": "7 5" } : {})
+            ...(agrupador ? { "stroke-dasharray": "7 5" } : {})
         }));
     }
 
-    if (no.type !== "initial" && no.type !== "final") {
-        const area = no.type === "lane"
+    const icone = !agrupador && no.height >= 68 ? estado.nosArquitetura?.[no.type]?.icone : null;
+    if (icone) {
+        grupo.append(criarSvg("path", {
+            d: icone,
+            transform: `translate(${no.width / 2 - 12} 10)`,
+            fill: "none",
+            stroke: corBorda,
+            "stroke-width": "1.6",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "pointer-events": "none"
+        }));
+    }
+
+    if (!ehNoCircular(no.type)) {
+        const tamanhoFonte = no.type === "text" ? (no.fontSize ?? 14) : 14;
+        const area = agrupador
             ? { x: 14, y: 15, width: no.width - 28, height: no.height - 28, align: "start" }
-            : { x: no.width / 2, y: no.height / 2, width: no.width - 24, height: no.height - 18, align: "middle" };
+            : {
+                x: no.type === "text" ? 4 : no.width / 2,
+                y: no.type === "text"
+                    ? Math.max(0, (no.height - tamanhoFonte * 1.3) / 2)
+                    : (no.height + (icone ? 32 : 0)) / 2,
+                width: no.width - (no.type === "text" ? 8 : 24),
+                height: no.height - (icone ? 42 : 18),
+                align: no.type === "text" ? "start" : "middle"
+            };
         grupo.append(criarTextoSvg(
             no.label,
             area,
-            no.type === "lane" ? "diagram-lane-label" : "diagram-node-label",
-            corTexto
+            agrupador ? "diagram-lane-label" : "diagram-node-label",
+            corTexto,
+            tamanhoFonte
         ));
     }
 
-    if (no.id === estado.selecionadoId && no.type !== "lane") {
+    if (no.id === estado.selecionadoId && ehConectavel(no.type)) {
         grupo.append(criarSvg("circle", {
             cx: String(no.width), cy: String(no.height / 2), r: "9",
             class: "diagram-connect-handle",
@@ -222,7 +297,84 @@ function criarNoSvg(no, estado) {
         }));
     }
 
+    if (no.id === estado.selecionadoId && agrupador) {
+        adicionarAlcasRedimensionamento(grupo, no);
+    }
+    if (no.id === estado.selecionadoId && no.type === "line") {
+        adicionarAlcasLinha(grupo, no);
+    }
+
     return grupo;
+}
+
+function adicionarAlcasLinha(grupo, linha) {
+    const alcas = [
+        { tipo: "start", x: 0, y: linha.height / 2, rotulo: "Estender pela ponta inicial" },
+        { tipo: "end", x: linha.width, y: linha.height / 2, rotulo: "Estender pela ponta final" },
+        { tipo: "rotate", x: linha.width / 2, y: -32, rotulo: "Rotacionar linha" }
+    ];
+
+    grupo.append(criarSvg("line", {
+        x1: String(linha.width / 2),
+        y1: String(linha.height / 2),
+        x2: String(linha.width / 2),
+        y2: "-23",
+        class: "diagram-line-rotation-stem",
+        "pointer-events": "none"
+    }));
+    for (const alca of alcas) {
+        grupo.append(criarSvg("circle", {
+            cx: String(alca.x),
+            cy: String(alca.y),
+            r: alca.tipo === "rotate" ? "7" : "6",
+            class: `diagram-line-handle diagram-line-handle-${alca.tipo}`,
+            "data-cell-id": linha.id,
+            "data-line-handle": alca.tipo,
+            tabindex: "0",
+            role: "button",
+            "aria-label": alca.rotulo
+        }));
+    }
+}
+
+function adicionarAlcasRedimensionamento(grupo, agrupador) {
+    const posicoes = {
+        nw: [0, 0],
+        n: [agrupador.width / 2, 0],
+        ne: [agrupador.width, 0],
+        e: [agrupador.width, agrupador.height / 2],
+        se: [agrupador.width, agrupador.height],
+        s: [agrupador.width / 2, agrupador.height],
+        sw: [0, agrupador.height],
+        w: [0, agrupador.height / 2]
+    };
+    const descricoes = {
+        nw: "pelo canto superior esquerdo",
+        n: "pela borda superior",
+        ne: "pelo canto superior direito",
+        e: "pela borda direita",
+        se: "pelo canto inferior direito",
+        s: "pela borda inferior",
+        sw: "pelo canto inferior esquerdo",
+        w: "pela borda esquerda"
+    };
+    const tamanho = 12;
+
+    for (const [alca, [x, y]] of Object.entries(posicoes)) {
+        grupo.append(criarSvg("rect", {
+            x: String(x - tamanho / 2),
+            y: String(y - tamanho / 2),
+            width: String(tamanho),
+            height: String(tamanho),
+            rx: "2",
+            class: `diagram-resize-handle diagram-resize-${alca}`,
+            "data-resize-handle": alca,
+            "data-cell-id": agrupador.id,
+            tabindex: "0",
+            role: "button",
+            "aria-label": `Redimensionar ${descricoes[alca]}`
+        }));
+    }
 }
 
 function criarFluxoSvg(fluxo, porId, selecionadoId, paleta) {
@@ -307,10 +459,23 @@ export function calcularPontosFluxo(origem, destino, vertices) {
 function pontoNaBorda(no, deltaX, deltaY) {
     const meioX = no.width / 2;
     const meioY = no.height / 2;
+    const distancia = Math.hypot(deltaX, deltaY);
+    if (distancia < 0.001) {
+        return centro(no);
+    }
+    if (ehNoCircular(no.type)) {
+        const escala = raioNoCircular(no) / distancia;
+        return { x: no.x + meioX + deltaX * escala, y: no.y + meioY + deltaY * escala };
+    }
+
     const escalaX = Math.abs(deltaX) < 0.001 ? Infinity : meioX / Math.abs(deltaX);
     const escalaY = Math.abs(deltaY) < 0.001 ? Infinity : meioY / Math.abs(deltaY);
     const escala = Math.min(escalaX, escalaY);
     return { x: no.x + meioX + deltaX * escala, y: no.y + meioY + deltaY * escala };
+}
+
+function raioNoCircular(no) {
+    return Math.min(no.width, no.height) / 2 - (no.type === "initial" ? 2 : 3);
 }
 
 function centro(no) {
@@ -344,17 +509,19 @@ function obterPontoMedio(pontos) {
     return pontos[0];
 }
 
-function criarTextoSvg(texto, area, classe, corTexto) {
+function criarTextoSvg(texto, area, classe, corTexto, tamanhoFonte = 14) {
     const elemento = criarSvg("text", {
         x: String(area.x),
         y: String(area.y),
         class: classe,
+        "font-size": String(tamanhoFonte),
         style: `fill: ${corTexto}`,
         "text-anchor": area.align,
         "dominant-baseline": area.align === "middle" ? "middle" : "hanging"
     });
     const palavras = String(texto ?? "").split(/\s+/).filter(Boolean);
-    const maximoCaracteres = Math.max(8, Math.floor(area.width / 8));
+    const alturaLinha = tamanhoFonte * 1.3;
+    const maximoCaracteres = Math.max(1, Math.floor(area.width / (tamanhoFonte * 0.58)));
     const linhas = [];
     let linha = "";
     for (const palavra of palavras) {
@@ -370,7 +537,6 @@ function criarTextoSvg(texto, area, classe, corTexto) {
         linhas.push(linha);
     }
 
-    const alturaLinha = 18;
     const deslocamentoInicial = area.align === "middle"
         ? -((Math.max(linhas.length, 1) - 1) * alturaLinha) / 2
         : 0;

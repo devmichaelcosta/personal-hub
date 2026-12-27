@@ -1,20 +1,24 @@
-@model PersonalHub.Domain.Entidades.DiagramaAtividade
+@using PersonalHub.Domain.Entidades
+@model Diagrama
 
 @{
     ViewData["Title"] = Model.Titulo;
+    var arquitetura = Model.Tipo == TipoDiagrama.ArquiteturaSistemas;
+    var tipoNome = Html.DisplayFor(diagrama => diagrama.Tipo);
 }
 
 <section class="diagram-editor-shell" id="diagrama-editor"
          data-save-url="@Url.Action("Salvar", "Diagramas", new { id = Model.Id })"
-         data-list-url="@Url.Action("Index", "Diagramas")"
+         data-diagram-type="@Model.Tipo"
          data-diagram-json="@Model.DadosJson">
     @Html.AntiForgeryToken()
     <header class="diagram-editor-header">
         <div class="diagram-editor-heading">
             <a class="diagram-back-link" asp-action="Index" aria-label="Voltar para diagramas">
-                <i class="fa fa-arrow-left" aria-hidden="true"></i>
+                <span aria-hidden="true">←</span>
             </a>
             <div>
+                <span class="diagram-type">@tipoNome</span>
                 <label class="visually-hidden" for="diagrama-titulo">Nome do diagrama</label>
                 <input id="diagrama-titulo" class="diagram-title-input" type="text" value="@Model.Titulo"
                        maxlength="120" aria-label="Nome do diagrama" />
@@ -24,19 +28,17 @@
         <div class="diagram-editor-actions">
             <button type="button" id="diagrama-undo" class="btn btn-outline-secondary"
                     aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled>
-                <i class="fa fa-undo" aria-hidden="true"></i>
+                Desfazer
             </button>
             <button type="button" id="diagrama-redo" class="btn btn-outline-secondary"
                     aria-label="Refazer (Ctrl+Y)" title="Refazer (Ctrl+Y)" disabled>
-                <i class="fa fa-repeat" aria-hidden="true"></i>
+                Refazer
             </button>
             <button type="button" id="diagrama-save-now" class="btn btn-outline-secondary">
-                <i class="fa fa-floppy-o" aria-hidden="true"></i>
-                <span>Salvar</span>
+                Salvar
             </button>
             <button type="button" id="diagrama-fit" class="btn btn-outline-secondary">
-                <i class="fa fa-arrows-alt" aria-hidden="true"></i>
-                <span>Enquadrar</span>
+                Enquadrar
             </button>
         </div>
     </header>
@@ -44,33 +46,38 @@
     <div class="diagram-editor-workspace">
         <aside class="diagram-palette" aria-label="Elementos do diagrama">
             <div class="diagram-palette-heading">
-                <span class="section-kicker">Elementos UML</span>
+                <span class="section-kicker">@(arquitetura ? "Elementos de arquitetura" : "Elementos UML")</span>
                 <p>Selecione um item para adicioná-lo ao canvas.</p>
             </div>
-            <button type="button" class="diagram-tool" data-add-node="initial">
-                <span class="diagram-tool-symbol diagram-symbol-initial" aria-hidden="true"></span>
-                <span>Início</span>
-            </button>
-            <button type="button" class="diagram-tool" data-add-node="action">
-                <span class="diagram-tool-symbol diagram-symbol-action" aria-hidden="true"></span>
-                <span>Ação</span>
-            </button>
-            <button type="button" class="diagram-tool" data-add-node="decision">
-                <span class="diagram-tool-symbol diagram-symbol-decision" aria-hidden="true"></span>
-                <span>Decisão</span>
-            </button>
-            <button type="button" class="diagram-tool" data-add-node="final">
-                <span class="diagram-tool-symbol diagram-symbol-final" aria-hidden="true"></span>
-                <span>Fim</span>
-            </button>
-            <button type="button" class="diagram-tool" data-add-node="lane">
-                <span class="diagram-tool-symbol diagram-symbol-lane" aria-hidden="true"></span>
-                <span>Swimlane</span>
-            </button>
+            <div class="diagram-tools" id="diagrama-ferramentas"></div>
             <div class="diagram-properties" id="diagrama-properties" hidden>
                 <span class="section-kicker">Propriedades</span>
                 <label for="elemento-label">Texto</label>
                 <input id="elemento-label" class="form-control form-control-sm" type="text" maxlength="250" />
+                <div class="diagram-size-controls" id="elemento-tamanho" hidden>
+                    <div>
+                        <label for="elemento-largura">Largura</label>
+                        <input id="elemento-largura" class="form-control form-control-sm" type="number"
+                               min="32" max="2000" step="any" required />
+                    </div>
+                    <div>
+                        <label for="elemento-altura">Altura</label>
+                        <input id="elemento-altura" class="form-control form-control-sm" type="number"
+                               min="24" max="2000" step="any" required />
+                    </div>
+                </div>
+                <div class="diagram-style-controls">
+                    <div class="diagram-style-property" id="elemento-tamanho-fonte-property" hidden>
+                        <label for="elemento-tamanho-fonte">Tamanho da fonte</label>
+                        <input id="elemento-tamanho-fonte" class="form-control form-control-sm"
+                               type="number" min="8" max="96" step="1" value="14" />
+                    </div>
+                    <div class="diagram-style-property" id="elemento-espessura-linha-property" hidden>
+                        <label for="elemento-espessura-linha">Espessura da linha</label>
+                        <input id="elemento-espessura-linha" class="form-control form-control-sm"
+                               type="number" min="1" max="20" step="1" value="2" />
+                    </div>
+                </div>
                 <div class="diagram-color-controls">
                     <div class="diagram-color-property" id="elemento-fill-property">
                         <label for="elemento-fill-color">Preenchimento</label>
@@ -81,21 +88,24 @@
                         <input id="elemento-border-color" class="form-control form-control-color" type="color" value="#00d98b" />
                     </div>
                     <div class="diagram-color-property">
-                        <label for="elemento-label-color">Texto do label</label>
+                        <label for="elemento-label-color">Cor do texto</label>
                         <input id="elemento-label-color" class="form-control form-control-color" type="color" value="#f1f5f3" />
                     </div>
                 </div>
                 <button type="button" id="diagrama-delete-selection" class="btn btn-sm btn-outline-danger">
-                    <i class="fa fa-trash" aria-hidden="true"></i>
                     Remover elemento
                 </button>
             </div>
-            <p class="diagram-editor-hint">Use a alça para conectar; setas movem o selecionado (Shift: 1 px). Ctrl+Z/Y desfaz/refaz; Ctrl+arrastar move o palco; rolagem amplia/reduz.</p>
+            <p class="diagram-editor-hint">Arraste a alça + entre elementos para conectar. Selecione uma seta para editar seu texto. Ctrl+Z/Y desfaz/refaz; Ctrl+arrastar move o canvas; rolagem amplia/reduz.</p>
+            @if (arquitetura)
+            {
+                <p class="diagram-editor-hint">A área de agrupamento é visual: os elementos dentro dela se movem separadamente.</p>
+            }
         </aside>
 
         <div class="diagram-canvas-region">
             <div id="diagrama-canvas" class="diagram-canvas" role="application" tabindex="0"
-                 aria-label="Canvas do diagrama de atividade. Use as ferramentas para adicionar e conectar elementos."></div>
+                 aria-label="Canvas: @tipoNome. Use as ferramentas para adicionar e conectar elementos."></div>
             <div class="diagram-canvas-zoom" aria-label="Controles de zoom">
                 <button type="button" id="diagrama-zoom-out" aria-label="Diminuir zoom">−</button>
                 <span id="diagrama-zoom-value">100%</span>

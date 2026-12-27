@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using PersonalHub.Domain.Entidades;
 
 namespace PersonalHub.Application.CasosUso.Diagramas;
 
@@ -9,15 +10,27 @@ public static partial class ValidarDocumentoDiagrama
     private const int TamanhoMaximoDocumento = 1_000_000;
     private const int QuantidadeMaximaCelulas = 500;
     private const int TamanhoMaximoLabel = 250;
-    private static readonly HashSet<string> TiposNo = ["action", "decision", "initial", "final", "lane"];
+    private static readonly HashSet<string> NosAtividade = ["action", "decision", "initial", "final", "lane"];
+    private static readonly HashSet<string> NosArquitetura =
+        ["client", "service", "database", "cache", "queue", "external", "group"];
+    private static readonly HashSet<string> NosComuns = ["text", "line"];
     private static readonly Regex CorHex = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
     private static readonly Regex Identificador = new("^[a-zA-Z0-9_-]{1,64}$", RegexOptions.Compiled);
 
-    public static bool TryNormalize(string? dadosJson, out string documentoNormalizado)
+    public static bool TryNormalize(
+        string? dadosJson,
+        out string documentoNormalizado,
+        TipoDiagrama tipoDiagrama = TipoDiagrama.AtividadeUml)
     {
         documentoNormalizado = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(dadosJson) || dadosJson.Length > TamanhoMaximoDocumento)
+        HashSet<string>? tiposNo = tipoDiagrama switch
+        {
+            TipoDiagrama.AtividadeUml => new(NosAtividade.Concat(NosComuns), StringComparer.Ordinal),
+            TipoDiagrama.ArquiteturaSistemas => new(NosArquitetura.Concat(NosComuns), StringComparer.Ordinal),
+            _ => null
+        };
+        if (tiposNo is null || string.IsNullOrWhiteSpace(dadosJson) || dadosJson.Length > TamanhoMaximoDocumento)
         {
             return false;
         }
@@ -91,7 +104,7 @@ public static partial class ValidarDocumentoDiagrama
                     continue;
                 }
 
-                if (!TiposNo.Contains(tipo) ||
+                if (!tiposNo.Contains(tipo) ||
                     !TryObterNumero(celula, "x", -50_000, 50_000, out double x) ||
                     !TryObterNumero(celula, "y", -50_000, 50_000, out double y) ||
                     !TryObterNumero(celula, "width", 32, 2_000, out double largura) ||
@@ -116,9 +129,20 @@ public static partial class ValidarDocumentoDiagrama
                     !TryAdicionarBooleanoOpcional(celula, "usesDefaultFill", no) ||
                     !TryAdicionarBooleanoOpcional(celula, "usesDefaultStroke", no) ||
                     !TryAdicionarBooleanoOpcional(celula, "usesDefaultLabelColor", no) ||
-                    !TryAdicionarCor(celula, "fill", tipo == "lane" ? "#18352a" : "#102019", no) ||
+                    !TryAdicionarCor(celula, "fill", EhAgrupador(tipo) ? "#18352a" : "#102019", no) ||
                     !TryAdicionarCor(celula, "stroke", "#00d98b", no) ||
                     !TryAdicionarCor(celula, "labelColor", "#f1f5f3", no))
+                {
+                    return false;
+                }
+                if (tipo == "text" &&
+                    !TryAdicionarNumeroOpcional(celula, "fontSize", 8, 96, 14, no))
+                {
+                    return false;
+                }
+                if (tipo == "line" &&
+                    (!TryAdicionarNumeroOpcional(celula, "strokeWidth", 1, 20, 2, no) ||
+                     !TryAdicionarNumeroOpcional(celula, "rotation", 0, 360, 0, no)))
                 {
                     return false;
                 }
@@ -131,8 +155,8 @@ public static partial class ValidarDocumentoDiagrama
             {
                 if (!nosPorId.TryGetValue(fluxo.OrigemId, out JsonObject? origem) ||
                     !nosPorId.TryGetValue(fluxo.DestinoId, out JsonObject? destino) ||
-                    (string?)origem["type"] == "lane" ||
-                    (string?)destino["type"] == "lane")
+                    !EhNoConectavel((string?)origem["type"]) ||
+                    !EhNoConectavel((string?)destino["type"]))
                 {
                     return false;
                 }
@@ -160,6 +184,37 @@ public static partial class ValidarDocumentoDiagrama
         {
             return false;
         }
+    }
+
+    private static bool EhAgrupador(string? tipo) => tipo is "lane" or "group";
+    private static bool EhNoConectavel(string? tipo) =>
+        !EhAgrupador(tipo) && tipo is not "text" and not "line";
+
+    private static bool TryAdicionarNumeroOpcional(
+        JsonElement celula,
+        string propriedade,
+        double minimo,
+        double maximo,
+        double padrao,
+        JsonObject destino)
+    {
+        if (!celula.TryGetProperty(propriedade, out JsonElement elemento))
+        {
+            destino[propriedade] = padrao;
+            return true;
+        }
+        if (elemento.ValueKind != JsonValueKind.Number ||
+            !elemento.TryGetDouble(out double valor) ||
+            double.IsNaN(valor) ||
+            double.IsInfinity(valor) ||
+            valor < minimo ||
+            valor > maximo)
+        {
+            return false;
+        }
+
+        destino[propriedade] = valor;
+        return true;
     }
 
     private static bool ObterTexto(JsonElement objeto, string propriedade, int limite, out string valor)

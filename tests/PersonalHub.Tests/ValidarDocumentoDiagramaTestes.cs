@@ -1,4 +1,5 @@
 using PersonalHub.Application.CasosUso.Diagramas;
+using PersonalHub.Domain.Entidades;
 using System.Text.Json;
 using Xunit;
 
@@ -116,5 +117,92 @@ public class ValidarDocumentoDiagramaTestes
         Assert.False(acao.GetProperty("usesDefaultStroke").GetBoolean());
         Assert.Equal("#ffffff", fluxo.GetProperty("stroke").GetString());
         Assert.Equal("#ffff00", fluxo.GetProperty("labelColor").GetString());
+    }
+
+    [Fact]
+    public void TryNormalize_PreservaArquiteturaERejeitaOMesmoDocumentoEmUml()
+    {
+        const string documento = """
+            {"version":1,"cells":[
+              {"id":"cliente","type":"client","x":10,"y":20,"width":148,"height":88},
+              {"id":"api","type":"service","x":260,"y":20,"width":164,"height":88,"fill":"#123456"},
+              {"id":"rede","type":"group","x":220,"y":0,"width":420,"height":260},
+              {"id":"link","type":"flow","sourceId":"cliente","targetId":"api","label":"HTTPS"}
+            ]}
+            """;
+
+        Assert.True(ValidarDocumentoDiagrama.TryNormalize(documento, out string normalizado, TipoDiagrama.ArquiteturaSistemas));
+        Assert.Contains("\"label\":\"HTTPS\"", normalizado);
+        Assert.Contains("\"fill\":\"#123456\"", normalizado);
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(documento, out _, TipoDiagrama.AtividadeUml));
+    }
+
+    [Theory]
+    [InlineData("action", "b")]
+    [InlineData("group", "b")]
+    [InlineData("service", "ausente")]
+    public void TryNormalize_RejeitaElementosOuConexoesIncompativeisComArquitetura(string tipoNo, string destino)
+    {
+        string documento = $$"""
+            {"version":1,"cells":[
+              {"id":"a","type":"{{tipoNo}}","x":0,"y":0,"width":164,"height":88},
+              {"id":"b","type":"service","x":250,"y":0,"width":164,"height":88},
+              {"id":"link","type":"flow","sourceId":"a","targetId":"{{destino}}"}
+            ]}
+            """;
+
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(documento, out _, TipoDiagrama.ArquiteturaSistemas));
+    }
+
+    [Fact]
+    public void TryNormalize_PreservaTextoELinhaComEstiloERejeitaConexaoPorEles()
+    {
+        const string documento = """
+            {"version":1,"cells":[
+              {"id":"texto","type":"text","x":10,"y":20,"width":180,"height":48,"label":"API pública","fontSize":24,"labelColor":"#123456"},
+              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5,"rotation":90},
+              {"id":"api","type":"service","x":300,"y":20,"width":164,"height":88},
+              {"id":"fluxo","type":"flow","sourceId":"texto","targetId":"api"}
+            ]}
+            """;
+
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(
+            documento,
+            out _,
+            TipoDiagrama.ArquiteturaSistemas));
+    }
+
+    [Fact]
+    public void TryNormalize_PreservaEstilosValidosDeTextoELinha()
+    {
+        const string documento = """
+            {"version":1,"cells":[
+              {"id":"texto","type":"text","x":10,"y":20,"width":180,"height":48,"label":"API pública","fontSize":24,"labelColor":"#123456"},
+              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5,"rotation":90},
+              {"id":"api","type":"service","x":300,"y":20,"width":164,"height":88}
+            ]}
+            """;
+
+        Assert.True(ValidarDocumentoDiagrama.TryNormalize(
+            documento,
+            out string normalizado,
+            TipoDiagrama.ArquiteturaSistemas));
+        Assert.Contains("\"fontSize\":24", normalizado);
+        Assert.Contains("\"labelColor\":\"#123456\"", normalizado);
+        Assert.Contains("\"stroke\":\"#654321\"", normalizado);
+        Assert.Contains("\"strokeWidth\":5", normalizado);
+        Assert.Contains("\"rotation\":90", normalizado);
+    }
+
+    [Theory]
+    [InlineData("""{"version":1,"cells":[{"id":"texto","type":"text","x":0,"y":0,"width":180,"height":48,"fontSize":97}]}""")]
+    [InlineData("""{"version":1,"cells":[{"id":"linha","type":"line","x":0,"y":0,"width":220,"height":24,"strokeWidth":0}]}""")]
+    [InlineData("""{"version":1,"cells":[{"id":"linha","type":"line","x":0,"y":0,"width":220,"height":24,"rotation":361}]}""")]
+    public void TryNormalize_RejeitaEstilosDeTextoELinhaForaDosLimites(string documento)
+    {
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(
+            documento,
+            out _,
+            TipoDiagrama.ArquiteturaSistemas));
     }
 }

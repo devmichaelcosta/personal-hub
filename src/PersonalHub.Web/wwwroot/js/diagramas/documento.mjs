@@ -1,26 +1,6 @@
+import { TIPO_ATIVIDADE, TIPOS_DIAGRAMA, ehAgrupador, ehConectavel } from "./tipos-diagrama.mjs";
+
 export const VERSAO_DOCUMENTO = 1;
-
-export const TIPOS_NOS = Object.freeze({
-    INICIO: "initial",
-    ACAO: "action",
-    DECISAO: "decision",
-    FIM: "final",
-    FAIXA: "lane"
-});
-
-const TAMANHOS_PADRAO = Object.freeze({
-    initial: { width: 48, height: 48 },
-    action: { width: 164, height: 72 },
-    decision: { width: 112, height: 88 },
-    final: { width: 48, height: 48 },
-    lane: { width: 390, height: 220 }
-});
-
-const ROTULOS_PADRAO = Object.freeze({
-    action: "Nova ação",
-    decision: "Decisão",
-    lane: "Responsável"
-});
 
 export function criarDocumento(dadosJson) {
     if (!dadosJson) {
@@ -50,22 +30,28 @@ export function serializarDocumento(documento) {
 }
 
 export function criarNo(tipo, x, y, paleta, opcoes = {}) {
-    const tamanho = TAMANHOS_PADRAO[tipo];
-    if (!tamanho) {
+    const nos = TIPOS_DIAGRAMA[opcoes.tipoDiagrama ?? TIPO_ATIVIDADE]?.nos;
+    if (!nos || !Object.hasOwn(nos, tipo)) {
         throw new Error(`Tipo de elemento desconhecido: ${tipo}`);
     }
 
+    const definicao = nos[tipo];
     const corDeFundo = tipo === "initial"
         ? paleta.borda
-        : (tipo === "lane" ? paleta.faixa : paleta.fundo);
+        : (ehAgrupador(tipo) ? paleta.faixa : paleta.fundo);
     return {
         id: opcoes.id ?? criarIdentificador(),
         type: tipo,
         x,
         y,
-        width: opcoes.width ?? tamanho.width,
-        height: opcoes.height ?? tamanho.height,
-        label: opcoes.label ?? ROTULOS_PADRAO[tipo] ?? "",
+        width: opcoes.width ?? definicao.largura,
+        height: opcoes.height ?? definicao.altura,
+        label: opcoes.label ?? definicao.rotulo ?? definicao.nome,
+        ...(tipo === "text" ? { fontSize: opcoes.fontSize ?? 14 } : {}),
+        ...(tipo === "line" ? {
+            strokeWidth: opcoes.strokeWidth ?? 2,
+            rotation: opcoes.rotation ?? 0
+        } : {}),
         usesDefaultColors: opcoes.usesDefaultColors ?? true,
         usesDefaultFill: opcoes.usesDefaultFill ?? true,
         usesDefaultStroke: opcoes.usesDefaultStroke ?? true,
@@ -103,8 +89,9 @@ export function clonarDocumento(documento) {
     };
 }
 
-export function validarDocumento(documento) {
-    if (documento?.version !== VERSAO_DOCUMENTO || !Array.isArray(documento.cells)) {
+export function validarDocumento(documento, tipoDiagrama = TIPO_ATIVIDADE) {
+    const nosPermitidos = TIPOS_DIAGRAMA[tipoDiagrama]?.nos;
+    if (!nosPermitidos || documento?.version !== VERSAO_DOCUMENTO || !Array.isArray(documento.cells)) {
         return false;
     }
 
@@ -120,7 +107,7 @@ export function validarDocumento(documento) {
         if (celula.type === "flow") {
             continue;
         }
-        if (!Object.hasOwn(TAMANHOS_PADRAO, celula.type)) {
+        if (!Object.hasOwn(nosPermitidos, celula.type)) {
             return false;
         }
         nos.set(celula.id, celula);
@@ -135,17 +122,19 @@ export function validarDocumento(documento) {
         const destino = nos.get(celula.targetId);
         return Boolean(origem && destino &&
             origem.id !== destino.id &&
-            origem.type !== "lane" &&
-            destino.type !== "lane");
+            ehConectavel(origem.type) &&
+            ehConectavel(destino.type));
     });
 }
 
 export class ModeloDiagrama {
     #documento;
+    #tipoDiagrama;
     #ouvintes = new Set();
 
-    constructor(documento = criarDocumento()) {
+    constructor(documento = criarDocumento(), tipoDiagrama = TIPO_ATIVIDADE) {
         this.#documento = clonarDocumento(documento);
+        this.#tipoDiagrama = tipoDiagrama;
     }
 
     get documento() {
@@ -178,7 +167,7 @@ export class ModeloDiagrama {
         const origem = this.obter(origemId);
         const destino = this.obter(destinoId);
         if (!origem || !destino || origemId === destinoId ||
-            origem.type === "lane" || destino.type === "lane" ||
+            !ehConectavel(origem.type) || !ehConectavel(destino.type) ||
             origem.type === "flow" || destino.type === "flow") {
             return null;
         }
@@ -229,7 +218,7 @@ export class ModeloDiagrama {
     }
 
     substituir(documento) {
-        if (!validarDocumento(documento)) {
+        if (!validarDocumento(documento, this.#tipoDiagrama)) {
             throw new Error("O documento do diagrama contém elementos ou conexões inválidos.");
         }
         this.#documento = clonarDocumento(documento);
@@ -258,7 +247,7 @@ function normalizarCelula(celula) {
         copia.usesDefaultColors = copia.type === "flow"
             ? copia.stroke === "#00d98b" || copia.stroke === "#687c73" || copia.stroke === "#000000"
             : copia.fill === "#102019" || copia.fill === "#00d98b" ||
-                (copia.type === "lane" && (copia.fill === "#173329" || copia.fill === "#18352a"));
+                (ehAgrupador(copia.type) && (copia.fill === "#173329" || copia.fill === "#18352a"));
     }
     return copia;
 }

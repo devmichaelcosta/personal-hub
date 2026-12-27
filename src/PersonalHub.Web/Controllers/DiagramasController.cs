@@ -15,12 +15,19 @@ public class DiagramasController(PersonalHubContext context) : Controller
     private const string DocumentoVazio = "{\"version\":1,\"cells\":[]}";
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(TipoDiagrama? tipo, CancellationToken cancellationToken)
     {
         string usuarioId = ObterUsuarioId();
-        List<DiagramaAtividade> diagramas = await context.DiagramasAtividade
+        var consulta = context.Diagramas
             .AsNoTracking()
-            .Where(diagrama => diagrama.UsuarioId == usuarioId)
+            .Where(diagrama => diagrama.UsuarioId == usuarioId);
+        if (tipo is { } filtro && Enum.IsDefined(filtro))
+        {
+            consulta = consulta.Where(diagrama => diagrama.Tipo == filtro);
+            ViewData["FiltroTipo"] = filtro;
+        }
+
+        List<Diagrama> diagramas = await consulta
             .OrderByDescending(diagrama => diagrama.AtualizadoEm)
             .ToListAsync(cancellationToken);
 
@@ -29,7 +36,7 @@ public class DiagramasController(PersonalHubContext context) : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Criar(string? titulo, CancellationToken cancellationToken)
+    public async Task<IActionResult> Criar(string? titulo, TipoDiagrama? tipo, CancellationToken cancellationToken)
     {
         string tituloNormalizado = NormalizarTitulo(titulo);
         if (tituloNormalizado.Length == 0)
@@ -38,9 +45,15 @@ public class DiagramasController(PersonalHubContext context) : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        if (tipo is not { } tipoEscolhido || !Enum.IsDefined(tipoEscolhido))
+        {
+            TempData["Erro"] = "Escolha um tipo de diagrama.";
+            return RedirectToAction(nameof(Index));
+        }
+
         DateTime agora = DateTime.UtcNow;
-        var diagrama = new DiagramaAtividade(ObterUsuarioId(), tituloNormalizado, DocumentoVazio, agora);
-        context.DiagramasAtividade.Add(diagrama);
+        var diagrama = new Diagrama(ObterUsuarioId(), tituloNormalizado, tipoEscolhido, DocumentoVazio, agora);
+        context.Diagramas.Add(diagrama);
         await context.SaveChangesAsync(cancellationToken);
 
         return RedirectToAction(nameof(Editor), new { id = diagrama.Id });
@@ -49,7 +62,7 @@ public class DiagramasController(PersonalHubContext context) : Controller
     [HttpGet]
     public async Task<IActionResult> Editor(int id, CancellationToken cancellationToken)
     {
-        DiagramaAtividade? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
+        Diagrama? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
         if (diagrama is null)
         {
             return NotFound();
@@ -62,7 +75,7 @@ public class DiagramasController(PersonalHubContext context) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Salvar(int id, string? titulo, string? dadosJson, CancellationToken cancellationToken)
     {
-        DiagramaAtividade? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
+        Diagrama? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
         if (diagrama is null)
         {
             return NotFound();
@@ -74,7 +87,7 @@ public class DiagramasController(PersonalHubContext context) : Controller
             return BadRequest(new { erro = "O nome do diagrama é obrigatório." });
         }
 
-        if (!ValidarDocumentoDiagrama.TryNormalize(dadosJson, out string documentoNormalizado))
+        if (!ValidarDocumentoDiagrama.TryNormalize(dadosJson, out string documentoNormalizado, diagrama.Tipo))
         {
             return BadRequest(new { erro = "O conteúdo do diagrama é inválido ou excede o limite permitido." });
         }
@@ -95,7 +108,7 @@ public class DiagramasController(PersonalHubContext context) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Renomear(int id, string? titulo, CancellationToken cancellationToken)
     {
-        DiagramaAtividade? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
+        Diagrama? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
         string tituloNormalizado = NormalizarTitulo(titulo);
         if (diagrama is null)
         {
@@ -119,22 +132,22 @@ public class DiagramasController(PersonalHubContext context) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Excluir(int id, CancellationToken cancellationToken)
     {
-        DiagramaAtividade? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
+        Diagrama? diagrama = await ObterDiagramaDoUsuario(id, cancellationToken);
         if (diagrama is null)
         {
             return NotFound();
         }
 
-        context.DiagramasAtividade.Remove(diagrama);
+        context.Diagramas.Remove(diagrama);
         await context.SaveChangesAsync(cancellationToken);
 
         return RedirectToAction(nameof(Index));
     }
 
-    private Task<DiagramaAtividade?> ObterDiagramaDoUsuario(int id, CancellationToken cancellationToken)
+    private Task<Diagrama?> ObterDiagramaDoUsuario(int id, CancellationToken cancellationToken)
     {
         string usuarioId = ObterUsuarioId();
-        return context.DiagramasAtividade
+        return context.Diagramas
             .SingleOrDefaultAsync(diagrama => diagrama.Id == id && diagrama.UsuarioId == usuarioId, cancellationToken);
     }
 

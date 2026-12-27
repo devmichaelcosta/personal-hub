@@ -1438,16 +1438,41 @@ a:hover {
 
 .diagram-create-form {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: end;
     gap: 0.65rem;
-    min-width: min(440px, 100%);
 }
 
-.diagram-create-form .form-control {
-    min-width: 180px;
+.diagram-create-form label {
+    margin-bottom: 0.25rem;
+    color: var(--app-muted);
+    font-size: 0.85rem;
+}
+
+.diagram-create-form .form-control,
+.diagram-create-form .form-select {
     min-height: 42px;
     border-color: var(--app-border);
-    background: var(--app-surface-soft);
+    background-color: var(--app-surface-soft);
+    color: var(--app-text);
+}
+
+.diagram-create-form .form-select {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 0.75rem;
+}
+
+.diagram-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+}
+
+.diagram-filters [aria-current="page"] {
+    border-color: var(--cyan-primary);
+    background: var(--app-primary-soft);
     color: var(--app-text);
 }
 
@@ -1481,18 +1506,11 @@ a:hover {
     background: var(--app-surface-hover);
 }
 
-.diagram-card-icon,
-.diagram-empty-icon {
-    display: grid;
-    flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border: 1px solid var(--border-secondary);
-    border-radius: 12px;
+.diagram-type {
+    display: block;
     color: var(--cyan-primary);
-    background: var(--app-primary-soft);
-    font-size: 1.15rem;
+    font-size: 0.8rem;
+    font-weight: 650;
 }
 
 .diagram-card-content {
@@ -1550,13 +1568,6 @@ a:hover {
     text-align: center;
 }
 
-.diagram-empty-icon {
-    margin: 0 auto 1rem;
-    width: 56px;
-    height: 56px;
-    font-size: 1.4rem;
-}
-
 .diagram-empty-state h2 {
     font-size: 1.2rem;
 }
@@ -1596,6 +1607,10 @@ a:hover {
     opacity: 0.45;
 }
 
+.diagram-editor-actions {
+    flex-wrap: wrap;
+}
+
 .diagram-back-link {
     display: grid;
     flex: 0 0 40px;
@@ -1615,6 +1630,7 @@ a:hover {
 }
 
 .diagram-title-input {
+    display: block;
     width: min(44vw, 420px);
     padding: 0.15rem 0;
     border: 0;
@@ -1662,6 +1678,12 @@ a:hover {
     padding: 1rem;
     border-right: 1px solid var(--app-border);
     background: var(--app-surface);
+    overflow-y: auto;
+}
+
+.diagram-tools {
+    display: grid;
+    gap: 0.45rem;
 }
 
 .diagram-palette-heading {
@@ -1699,46 +1721,10 @@ a:hover {
 }
 
 .diagram-tool-symbol {
-    display: inline-block;
-    flex: 0 0 26px;
-    width: 26px;
-    height: 20px;
-    border: 2px solid var(--green-primary);
-    background: var(--bg-secondary);
-}
-
-.diagram-symbol-initial,
-.diagram-symbol-final {
-    width: 20px;
-    height: 20px;
-    flex-basis: 20px;
-    border-radius: 50%;
-}
-
-.diagram-symbol-initial {
-    background: var(--green-primary);
-}
-
-.diagram-symbol-final {
-    box-shadow: inset 0 0 0 4px var(--bg-secondary);
-}
-
-.diagram-symbol-action {
-    border-radius: 7px;
-}
-
-.diagram-symbol-decision {
-    width: 19px;
-    height: 19px;
-    flex-basis: 19px;
-    margin: 0 4px;
-    transform: rotate(45deg);
-}
-
-.diagram-symbol-lane {
+    flex: 0 0 24px;
+    width: 24px;
     height: 24px;
-    border-style: dashed;
-    background: transparent;
+    color: var(--cyan-primary);
 }
 
 .diagram-properties {
@@ -1761,7 +1747,8 @@ a:hover {
     color: var(--app-text);
 }
 
-.diagram-color-controls {
+.diagram-color-controls,
+.diagram-size-controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
@@ -1773,6 +1760,8 @@ a:hover {
     gap: 0.25rem;
 }
 
+.diagram-properties[hidden],
+.diagram-size-controls[hidden],
 .diagram-color-property[hidden] {
     display: none;
 }
@@ -1787,8 +1776,7 @@ a:hover {
 }
 
 .diagram-editor-hint {
-    margin-top: auto;
-    padding-top: 1rem;
+    margin-top: 0.5rem;
 }
 
 .diagram-canvas-region {
@@ -1823,6 +1811,74 @@ a:hover {
 
 .diagram-node {
     cursor: move;
+}
+
+.diagram-resize-handle {
+    fill: var(--app-surface);
+    stroke: var(--cyan-primary);
+    stroke-width: 2;
+    cursor: move;
+    touch-action: none;
+}
+
+.diagram-resize-handle:hover,
+.diagram-resize-handle:focus-visible {
+    fill: var(--cyan-primary);
+    stroke: var(--app-surface);
+    outline: none;
+}
+
+.diagram-resize-n,
+.diagram-resize-s {
+    cursor: ns-resize;
+}
+
+.diagram-resize-e,
+.diagram-resize-w {
+    cursor: ew-resize;
+}
+
+.diagram-resize-ne,
+.diagram-resize-sw {
+    cursor: nesw-resize;
+}
+
+.diagram-resize-nw,
+.diagram-resize-se {
+    cursor: nwse-resize;
+}
+
+.diagram-separator-line {
+    pointer-events: stroke;
+}
+
+.diagram-line-handle {
+    fill: var(--app-surface);
+    stroke: var(--cyan-primary);
+    stroke-width: 2;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.diagram-line-handle:hover,
+.diagram-line-handle:focus-visible {
+    fill: var(--cyan-primary);
+    stroke: var(--app-surface);
+    outline: none;
+}
+
+.diagram-line-handle-rotate {
+    cursor: grab;
+}
+
+.diagram-line-handle-rotate:active {
+    cursor: grabbing;
+}
+
+.diagram-line-rotation-stem {
+    stroke: var(--cyan-primary);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
 }
 
 .diagram-node-label,
@@ -1941,22 +1997,19 @@ a:hover {
 
     .diagram-editor-workspace {
         grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
         height: auto;
         min-height: 0;
     }
 
     .diagram-palette {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        align-items: center;
         gap: 0.35rem;
         border-right: 0;
         border-bottom: 1px solid var(--app-border);
     }
 
-    .diagram-palette-heading,
-    .diagram-editor-hint {
-        grid-column: 1 / -1;
+    .diagram-tools {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .diagram-tool {
@@ -1978,7 +2031,7 @@ a:hover {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .diagram-properties label {
+.diagram-properties label {
         margin: 0;
     }
 
@@ -1991,11 +2044,23 @@ a:hover {
         padding-top: 0.2rem;
     }
 
-    .diagram-canvas-region,
-    .diagram-canvas {
-        height: auto;
-        min-height: 520px;
+    .diagram-canvas-region {
+        height: 520px;
     }
+}
+
+.diagram-style-controls {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.diagram-style-property {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.diagram-style-property[hidden] {
+    display: none;
 }
 
 @media (max-width: 560px) {
@@ -2022,7 +2087,7 @@ a:hover {
         width: min(68vw, 360px);
     }
 
-    .diagram-palette {
+    .diagram-tools {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
