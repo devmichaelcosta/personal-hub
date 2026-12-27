@@ -1,4 +1,5 @@
 using PersonalHub.Application.CasosUso.Diagramas;
+using PersonalHub.Domain.Entidades;
 using System.Text.Json;
 using Xunit;
 
@@ -116,5 +117,40 @@ public class ValidarDocumentoDiagramaTestes
         Assert.False(acao.GetProperty("usesDefaultStroke").GetBoolean());
         Assert.Equal("#ffffff", fluxo.GetProperty("stroke").GetString());
         Assert.Equal("#ffff00", fluxo.GetProperty("labelColor").GetString());
+    }
+
+    [Fact]
+    public void TryNormalize_PreservaArquiteturaERejeitaOMesmoDocumentoEmUml()
+    {
+        const string documento = """
+            {"version":1,"cells":[
+              {"id":"cliente","type":"client","x":10,"y":20,"width":148,"height":88},
+              {"id":"api","type":"service","x":260,"y":20,"width":164,"height":88,"fill":"#123456"},
+              {"id":"rede","type":"group","x":220,"y":0,"width":420,"height":260},
+              {"id":"link","type":"flow","sourceId":"cliente","targetId":"api","label":"HTTPS"}
+            ]}
+            """;
+
+        Assert.True(ValidarDocumentoDiagrama.TryNormalize(documento, out string normalizado, TipoDiagrama.ArquiteturaSistemas));
+        Assert.Contains("\"label\":\"HTTPS\"", normalizado);
+        Assert.Contains("\"fill\":\"#123456\"", normalizado);
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(documento, out _, TipoDiagrama.AtividadeUml));
+    }
+
+    [Theory]
+    [InlineData("action", "b")]
+    [InlineData("group", "b")]
+    [InlineData("service", "ausente")]
+    public void TryNormalize_RejeitaElementosOuConexoesIncompativeisComArquitetura(string tipoNo, string destino)
+    {
+        string documento = $$"""
+            {"version":1,"cells":[
+              {"id":"a","type":"{{tipoNo}}","x":0,"y":0,"width":164,"height":88},
+              {"id":"b","type":"service","x":250,"y":0,"width":164,"height":88},
+              {"id":"link","type":"flow","sourceId":"a","targetId":"{{destino}}"}
+            ]}
+            """;
+
+        Assert.False(ValidarDocumentoDiagrama.TryNormalize(documento, out _, TipoDiagrama.ArquiteturaSistemas));
     }
 }

@@ -1,4 +1,23 @@
+import { ehAgrupador } from "./tipos-diagrama.mjs";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+export function criarIconeNo(tipo, definicao) {
+    const icone = criarSvg("svg", {
+        class: "diagram-tool-symbol",
+        viewBox: "0 0 24 24",
+        "aria-hidden": "true"
+    });
+    icone.append(criarSvg("path", {
+        d: definicao.icone,
+        fill: definicao.solido ? "currentColor" : "none",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round",
+        ...(ehAgrupador(tipo) ? { "stroke-dasharray": "3 2" } : {})
+    }));
+    return icone;
+}
 
 export class RenderizadorSvg {
     #canvas;
@@ -15,7 +34,7 @@ export class RenderizadorSvg {
         this.#svg = criarSvg("svg", {
             class: "diagram-svg",
             role: "img",
-            "aria-label": "Diagrama de atividade"
+            "aria-label": "Diagrama"
         });
         this.#svg.setAttribute("width", "100%");
         this.#svg.setAttribute("height", "100%");
@@ -86,9 +105,9 @@ export class RenderizadorSvg {
             }));
         }
 
-        celulas.filter((celula) => celula.type === "lane").forEach((faixa) =>
+        celulas.filter((celula) => ehAgrupador(celula.type)).forEach((faixa) =>
             this.#camadaFaixas.append(criarNoSvg(faixa, estado)));
-        celulas.filter((celula) => celula.type !== "lane" && celula.type !== "flow").forEach((no) =>
+        celulas.filter((celula) => !ehAgrupador(celula.type) && celula.type !== "flow").forEach((no) =>
             this.#camadaNos.append(criarNoSvg(no, estado)));
     }
 
@@ -147,6 +166,7 @@ export class RenderizadorSvg {
 }
 
 function criarNoSvg(no, estado) {
+    const agrupador = ehAgrupador(no.type);
     const grupo = criarSvg("g", {
         class: `diagram-node diagram-node-${no.type}${no.id === estado.selecionadoId ? " is-selected" : ""}`,
         transform: `translate(${no.x} ${no.y})`,
@@ -156,7 +176,7 @@ function criarNoSvg(no, estado) {
     const padrao = estado.paleta;
     const corBorda = (no.usesDefaultStroke ?? no.usesDefaultColors) ? padrao.borda : no.stroke;
     const corFundo = (no.usesDefaultFill ?? no.usesDefaultColors)
-        ? (no.type === "lane" ? padrao.faixa : padrao.fundo)
+        ? (agrupador ? padrao.faixa : padrao.fundo)
         : no.fill;
     const corTexto = no.usesDefaultLabelColor === false ? no.labelColor : padrao.texto;
 
@@ -187,27 +207,44 @@ function criarNoSvg(no, estado) {
     } else {
         grupo.append(criarSvg("rect", {
             x: "1", y: "1", width: String(no.width - 2), height: String(no.height - 2),
-            rx: no.type === "lane" ? "10" : "16",
+            rx: agrupador ? "10" : "16",
             fill: corFundo,
             stroke: corBorda,
             "stroke-width": "2",
-            ...(no.type === "lane" ? { "stroke-dasharray": "7 5" } : {})
+            ...(agrupador ? { "stroke-dasharray": "7 5" } : {})
+        }));
+    }
+
+    const icone = !agrupador && no.height >= 68 ? estado.nosArquitetura?.[no.type]?.icone : null;
+    if (icone) {
+        grupo.append(criarSvg("path", {
+            d: icone,
+            transform: `translate(${no.width / 2 - 12} 10)`,
+            fill: "none",
+            stroke: corBorda,
+            "stroke-width": "1.6",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "pointer-events": "none"
         }));
     }
 
     if (no.type !== "initial" && no.type !== "final") {
-        const area = no.type === "lane"
+        const area = agrupador
             ? { x: 14, y: 15, width: no.width - 28, height: no.height - 28, align: "start" }
-            : { x: no.width / 2, y: no.height / 2, width: no.width - 24, height: no.height - 18, align: "middle" };
+            : {
+                x: no.width / 2, y: (no.height + (icone ? 32 : 0)) / 2,
+                width: no.width - 24, height: no.height - (icone ? 42 : 18), align: "middle"
+            };
         grupo.append(criarTextoSvg(
             no.label,
             area,
-            no.type === "lane" ? "diagram-lane-label" : "diagram-node-label",
+            agrupador ? "diagram-lane-label" : "diagram-node-label",
             corTexto
         ));
     }
 
-    if (no.id === estado.selecionadoId && no.type !== "lane") {
+    if (no.id === estado.selecionadoId && !agrupador) {
         grupo.append(criarSvg("circle", {
             cx: String(no.width), cy: String(no.height / 2), r: "9",
             class: "diagram-connect-handle",

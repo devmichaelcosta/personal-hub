@@ -347,7 +347,7 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.ToTable("Despesas", (string)null);
                 });
 
-            modelBuilder.Entity("PersonalHub.Domain.Entidades.DiagramaAtividade", b =>
+            modelBuilder.Entity("PersonalHub.Domain.Entidades.Diagrama", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -364,6 +364,9 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.Property<string>("DadosJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
 
                     b.Property<string>("Titulo")
                         .IsRequired()
@@ -792,7 +795,7 @@ namespace PersonalHub.Infrastructure.Migrations
                     b.Navigation("CompraFuturaLink");
                 });
 
-            modelBuilder.Entity("PersonalHub.Domain.Entidades.DiagramaAtividade", b =>
+            modelBuilder.Entity("PersonalHub.Domain.Entidades.Diagrama", b =>
                 {
                     b.HasOne("PersonalHub.Domain.Entidades.Usuario", "Usuario")
                         .WithMany()

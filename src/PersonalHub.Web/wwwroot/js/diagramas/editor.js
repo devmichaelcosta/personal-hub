@@ -7,8 +7,9 @@ import {
 import { obterPaletaTema, normalizarCor } from "./cores-tema.mjs";
 import { HistoricoDocumento } from "./historico.mjs";
 import { InteracoesCanvas } from "./interacoes-canvas.mjs";
-import { RenderizadorSvg } from "./renderizador-svg.mjs";
+import { RenderizadorSvg, criarIconeNo } from "./renderizador-svg.mjs";
 import { CoordenadorSalvamento } from "./salvamento.mjs";
+import { TIPO_ARQUITETURA, TIPOS_DIAGRAMA, ehAgrupador } from "./tipos-diagrama.mjs";
 import { normalizarDeltaScroll, ViewportDiagrama } from "./viewport.mjs";
 
 const root = document.getElementById("diagrama-editor");
@@ -23,7 +24,9 @@ function iniciarEditor(root) {
     }
 
     const controles = obterControles(root);
-    const modelo = new ModeloDiagrama(criarDocumento(root.dataset.diagramJson));
+    const tipoDiagrama = root.dataset.diagramType;
+    const definicao = TIPOS_DIAGRAMA[tipoDiagrama];
+    const modelo = new ModeloDiagrama(criarDocumento(root.dataset.diagramJson), tipoDiagrama);
     const renderizador = new RenderizadorSvg(canvas);
     let selecionadoId = null;
     let conexaoTemporaria = null;
@@ -34,7 +37,8 @@ function iniciarEditor(root) {
             ...viewport.estado,
             selecionadoId,
             conexao: conexaoTemporaria,
-            paleta: obterPaletaTema()
+            paleta: obterPaletaTema(),
+            nosArquitetura: tipoDiagrama === TIPO_ARQUITETURA ? definicao.nos : null
         });
         controles.zoomValor.textContent = `${Math.round(viewport.estado.escala * 100)}%`;
     }
@@ -57,7 +61,7 @@ function iniciarEditor(root) {
 
     modelo.assinar(renderizar);
     renderizador.ajustarTamanho();
-    renderizar();
+    enquadrarDiagrama();
     registrarInteracoes();
     registrarEventosInterface();
     observarRedimensionamento();
@@ -68,6 +72,9 @@ function iniciarEditor(root) {
             status: elemento.querySelector("#diagrama-save-status"),
             propriedades: elemento.querySelector("#diagrama-properties"),
             texto: elemento.querySelector("#elemento-label"),
+            tamanho: elemento.querySelector("#elemento-tamanho"),
+            largura: elemento.querySelector("#elemento-largura"),
+            altura: elemento.querySelector("#elemento-altura"),
             preenchimento: elemento.querySelector("#elemento-fill-color"),
             campoPreenchimento: elemento.querySelector("#elemento-fill-property"),
             borda: elemento.querySelector("#elemento-border-color"),
@@ -99,9 +106,18 @@ function iniciarEditor(root) {
     }
 
     function registrarEventosInterface() {
-        root.querySelectorAll("[data-add-node]").forEach((botao) => {
-            botao.addEventListener("click", () => adicionarElemento(botao.dataset.addNode));
-        });
+        const ferramentas = root.querySelector("#diagrama-ferramentas");
+        for (const [tipo, no] of Object.entries(definicao.nos)) {
+            const botao = document.createElement("button");
+            botao.type = "button";
+            botao.className = "diagram-tool";
+            botao.dataset.addNode = tipo;
+            const nome = document.createElement("span");
+            nome.textContent = no.nome;
+            botao.append(criarIconeNo(tipo, no), nome);
+            botao.addEventListener("click", () => adicionarElemento(tipo, no));
+            ferramentas.append(botao);
+        }
         controles.salvar.addEventListener("click", () => salvar.salvarAgora());
         controles.desfazer.addEventListener("click", desfazer);
         controles.refazer.addEventListener("click", refazer);
@@ -110,6 +126,8 @@ function iniciarEditor(root) {
         controles.zoomMais.addEventListener("click", () => aplicarZoomPeloBotao(1));
         controles.zoomMenos.addEventListener("click", () => aplicarZoomPeloBotao(-1));
         controles.texto.addEventListener("input", atualizarTextoSelecionado);
+        controles.largura.addEventListener("change", atualizarTamanhoSelecionado);
+        controles.altura.addEventListener("change", atualizarTamanhoSelecionado);
         controles.preenchimento.addEventListener("input", atualizarPreenchimentoSelecionado);
         controles.borda.addEventListener("input", atualizarBordaSelecionada);
         controles.textoCor.addEventListener("input", atualizarCorTextoSelecionado);
@@ -150,9 +168,13 @@ function iniciarEditor(root) {
         if (celula) {
             controles.texto.value = celula.label ?? "";
             controles.texto.disabled = celula.type === "initial" || celula.type === "final";
-            controles.texto.placeholder = celula.type === "flow" ? "Ex.: [sim]" : "Texto do elemento";
+            const ehConexao = celula.type === "flow";
+            controles.texto.placeholder = ehConexao ? `Ex.: ${definicao.exemploConexao}` : "Texto do elemento";
+            controles.tamanho.hidden = ehConexao;
+            controles.largura.value = celula.width ?? "";
+            controles.altura.value = celula.height ?? "";
             controles.campoPreenchimento.hidden =
-                celula.type === "flow" || celula.type === "initial" || celula.type === "final";
+                ehConexao || celula.type === "initial" || celula.type === "final";
             controles.preenchimento.value = obterCorPreenchimento(celula);
             controles.borda.value = obterCorBorda(celula);
             controles.textoCor.value = obterCorTexto(celula);
@@ -162,7 +184,7 @@ function iniciarEditor(root) {
 
     function obterCorPreenchimento(celula) {
         const paleta = obterPaletaTema();
-        const corPadrao = celula.type === "lane" ? paleta.faixa : paleta.fundo;
+        const corPadrao = ehAgrupador(celula.type) ? paleta.faixa : paleta.fundo;
         const usaCorPadrao = celula.usesDefaultFill ?? celula.usesDefaultColors;
         return normalizarCor(usaCorPadrao ? corPadrao : celula.fill, corPadrao);
     }
@@ -180,7 +202,7 @@ function iniciarEditor(root) {
         return normalizarCor(usaCorPadrao ? paleta.texto : celula.labelColor, paleta.texto);
     }
 
-    function adicionarElemento(tipo) {
+    function adicionarElemento(tipo, noDefinido) {
         const paleta = obterPaletaTema();
         const deslocamento = modelo.celulas.filter((celula) => celula.type !== "flow").length % 5;
         const centro = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
@@ -190,9 +212,10 @@ function iniciarEditor(root) {
         };
         const no = criarNo(
             tipo,
-            Math.max(0, diagrama.x - 82 + (deslocamento - 2) * 22),
-            Math.max(0, diagrama.y - 36 + (deslocamento - 2) * 28),
-            paleta
+            diagrama.x - noDefinido.largura / 2 + (deslocamento - 2) * 22,
+            diagrama.y - noDefinido.altura / 2 + (deslocamento - 2) * 28,
+            paleta,
+            { tipoDiagrama }
         );
         modelo.adicionar(no);
         selecionarElemento(no.id);
@@ -222,6 +245,23 @@ function iniciarEditor(root) {
             usesDefaultFill: false,
             fill: controles.preenchimento.value
         });
+        marcarAlteracao();
+    }
+
+    function atualizarTamanhoSelecionado(evento) {
+        const celula = obterSelecionado();
+        if (!celula || celula.type === "flow") {
+            return;
+        }
+
+        const campo = evento.currentTarget;
+        const dimensao = campo === controles.largura ? "width" : "height";
+        if (!campo.reportValidity()) {
+            campo.value = celula[dimensao];
+            return;
+        }
+
+        modelo.atualizar(celula.id, { [dimensao]: campo.valueAsNumber });
         marcarAlteracao();
     }
 
@@ -322,11 +362,7 @@ function iniciarEditor(root) {
         const estado = JSON.parse(estadoSerializado);
         controles.titulo.value = estado.titulo;
         modelo.substituir(estado.documento);
-        if (selecionadoId && !modelo.obter(selecionadoId)) {
-            selecionarElemento(null);
-        } else {
-            renderizar();
-        }
+        selecionarElemento(selecionadoId && modelo.obter(selecionadoId) ? selecionadoId : null);
         salvar.marcarAlteracao();
     }
 

@@ -4,10 +4,12 @@ import {
     ModeloDiagrama,
     criarDocumento,
     criarFluxo,
+    criarNo,
     serializarDocumento,
     validarDocumento
 } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/documento.mjs";
 import { calcularPontosFluxo } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/renderizador-svg.mjs";
+import { TIPO_ARQUITETURA } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/tipos-diagrama.mjs";
 
 const paleta = {
     fundo: "#102019",
@@ -152,4 +154,25 @@ test("recalcula as extremidades da seta na borda dos elementos movidos", () => {
     destino.x = 250;
     pontos = calcularPontosFluxo(origem, destino, []);
     assert.deepEqual(pontos, [{ x: 100, y: 25 }, { x: 250, y: 25 }]);
+});
+
+test("restaura arquitetura pelo histórico sem ligar ou mover elementos com a área de agrupamento", () => {
+    const modelo = new ModeloDiagrama(criarDocumento(), TIPO_ARQUITETURA);
+    const grupo = criarNo("group", 0, 0, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
+    const cliente = criarNo("client", 40, 80, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
+    const api = criarNo("service", 250, 80, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
+    [grupo, cliente, api].forEach((no) => modelo.adicionar(no));
+
+    assert.equal(modelo.conectar(cliente.id, grupo.id, paleta), null);
+    const conexao = modelo.conectar(cliente.id, api.id, paleta);
+    assert.ok(conexao);
+    modelo.atualizar(conexao.id, { label: "HTTPS" });
+
+    const salvo = criarDocumento(serializarDocumento(modelo.documento));
+    assert.equal(validarDocumento(salvo), false);
+    modelo.mover(grupo.id, 20, 20);
+    assert.equal(modelo.obter(cliente.id).x, 40);
+    modelo.substituir(salvo);
+    assert.equal(modelo.obter(grupo.id).x, 0);
+    assert.equal(modelo.obter(conexao.id).label, "HTTPS");
 });

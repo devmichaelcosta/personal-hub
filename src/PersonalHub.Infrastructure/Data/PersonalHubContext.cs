@@ -33,7 +33,7 @@ namespace PersonalHub.Infrastructure.Data
         public DbSet<Tarefa> Tarefas => Set<Tarefa>();
         public DbSet<ChatConversa> ChatConversas => Set<ChatConversa>();
         public DbSet<ChatMensagem> ChatMensagens => Set<ChatMensagem>();
-        public DbSet<DiagramaAtividade> DiagramasAtividade => Set<DiagramaAtividade>();
+        public DbSet<Diagrama> Diagramas => Set<Diagrama>();
         public DbSet<CompraFutura> ComprasFuturas => Set<CompraFutura>();
         public DbSet<CompraFuturaLink> ComprasFuturasLinks => Set<CompraFuturaLink>();
         public DbSet<CompraFuturaObservacaoPreco> ComprasFuturasHistoricoPrecos => Set<CompraFuturaObservacaoPreco>();
@@ -164,21 +164,17 @@ namespace PersonalHub.Infrastructure.Data
                 .IsUnique()
                 .HasFilter("[RequestId] IS NOT NULL");
 
-            modelBuilder.Entity<DiagramaAtividade>()
-                .ToTable("DiagramasAtividade")
-                .HasOne(e => e.Usuario)
-                .WithMany()
-                .HasForeignKey(e => e.UsuarioId)
-                .OnDelete(DeleteBehavior.Cascade);
-            modelBuilder.Entity<DiagramaAtividade>()
-                .Property(e => e.Titulo)
-                .HasMaxLength(120)
-                .IsRequired();
-            modelBuilder.Entity<DiagramaAtividade>()
-                .Property(e => e.DadosJson)
-                .IsRequired();
-            modelBuilder.Entity<DiagramaAtividade>()
-                .HasIndex(e => new { e.UsuarioId, e.AtualizadoEm });
+            modelBuilder.Entity<Diagrama>(entity =>
+            {
+                entity.ToTable("DiagramasAtividade");
+                entity.HasOne(diagrama => diagrama.Usuario)
+                    .WithMany()
+                    .HasForeignKey(diagrama => diagrama.UsuarioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.Property(diagrama => diagrama.Titulo).HasMaxLength(120).IsRequired();
+                entity.Property(diagrama => diagrama.DadosJson).IsRequired();
+                entity.HasIndex(diagrama => new { diagrama.UsuarioId, diagrama.AtualizadoEm });
+            });
 
             modelBuilder.Entity<CompraFutura>()
                 .ToTable("ComprasFuturas")
