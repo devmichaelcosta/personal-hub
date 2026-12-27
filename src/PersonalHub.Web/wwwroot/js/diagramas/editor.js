@@ -184,7 +184,7 @@ function iniciarEditor(root) {
             const ehLinha = celula.type === "line";
             controles.texto.disabled = circular || ehLinha;
             controles.texto.placeholder = ehConexao ? `Ex.: ${definicao.exemploConexao}` : "Texto do elemento";
-            controles.tamanho.hidden = ehConexao;
+            controles.tamanho.hidden = ehConexao || celula.type === "text" || ehLinha;
             controles.largura.value = celula.width ?? "";
             controles.altura.value = celula.height ?? "";
             controles.altura.min = circular ? controles.largura.min : "24";

@@ -1561,31 +1561,6 @@ a:hover {
     margin: 0;
 }
 
-.diagram-delete-dialog {
-    width: min(28rem, calc(100% - 2rem));
-    padding: 1.25rem;
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-card);
-    background: var(--app-surface);
-    color: var(--app-text);
-    overflow-wrap: anywhere;
-}
-
-.diagram-delete-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
-}
-
-.diagram-delete-dialog h2 {
-    font-size: 1.2rem;
-}
-
-.diagram-delete-dialog form {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
-}
-
 .diagram-empty-state {
     padding: 3rem 1.5rem;
     border: 1px dashed var(--app-border);
