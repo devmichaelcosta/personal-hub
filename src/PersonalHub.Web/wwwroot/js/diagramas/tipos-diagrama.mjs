@@ -1,11 +1,29 @@
 export const TIPO_ATIVIDADE = "AtividadeUml";
 export const TIPO_ARQUITETURA = "ArquiteturaSistemas";
 
+const ELEMENTOS_COMUNS = Object.freeze({
+    text: {
+        nome: "Texto",
+        largura: 180,
+        altura: 48,
+        rotulo: "Texto",
+        icone: "M4 5h16M12 5v14M8 19h8"
+    },
+    line: {
+        nome: "Linha separadora",
+        largura: 220,
+        altura: 24,
+        rotulo: "",
+        icone: "M3 12h18"
+    }
+});
+
 // Os identificadores de tipo de nó fazem parte do documento persistido.
 export const TIPOS_DIAGRAMA = Object.freeze({
     [TIPO_ATIVIDADE]: {
         exemploConexao: "[sim]",
         nos: {
+            ...ELEMENTOS_COMUNS,
             initial: {
                 nome: "Início", largura: 48, altura: 48, rotulo: "", solido: true,
                 icone: "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16Z"
@@ -31,6 +49,7 @@ export const TIPOS_DIAGRAMA = Object.freeze({
     [TIPO_ARQUITETURA]: {
         exemploConexao: "HTTPS",
         nos: {
+            ...ELEMENTOS_COMUNS,
             client: {
                 nome: "Cliente", largura: 148, altura: 88,
                 icone: "M3 4h18v12H3Zm5 16h8m-4-4v4"
@@ -69,4 +88,8 @@ export function ehAgrupador(tipoNo) {
 
 export function ehNoCircular(tipoNo) {
     return tipoNo === "initial" || tipoNo === "final";
+}
+
+export function ehConectavel(tipoNo) {
+    return !ehAgrupador(tipoNo) && tipoNo !== "text" && tipoNo !== "line";
 }

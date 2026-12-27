@@ -1,4 +1,4 @@
-import { TIPO_ATIVIDADE, TIPOS_DIAGRAMA, ehAgrupador } from "./tipos-diagrama.mjs";
+import { TIPO_ATIVIDADE, TIPOS_DIAGRAMA, ehAgrupador, ehConectavel } from "./tipos-diagrama.mjs";
 
 export const VERSAO_DOCUMENTO = 1;
 
@@ -47,6 +47,8 @@ export function criarNo(tipo, x, y, paleta, opcoes = {}) {
         width: opcoes.width ?? definicao.largura,
         height: opcoes.height ?? definicao.altura,
         label: opcoes.label ?? definicao.rotulo ?? definicao.nome,
+        ...(tipo === "text" ? { fontSize: opcoes.fontSize ?? 14 } : {}),
+        ...(tipo === "line" ? { strokeWidth: opcoes.strokeWidth ?? 2 } : {}),
         usesDefaultColors: opcoes.usesDefaultColors ?? true,
         usesDefaultFill: opcoes.usesDefaultFill ?? true,
         usesDefaultStroke: opcoes.usesDefaultStroke ?? true,
@@ -117,8 +119,8 @@ export function validarDocumento(documento, tipoDiagrama = TIPO_ATIVIDADE) {
         const destino = nos.get(celula.targetId);
         return Boolean(origem && destino &&
             origem.id !== destino.id &&
-            !ehAgrupador(origem.type) &&
-            !ehAgrupador(destino.type));
+            ehConectavel(origem.type) &&
+            ehConectavel(destino.type));
     });
 }
 
@@ -162,7 +164,7 @@ export class ModeloDiagrama {
         const origem = this.obter(origemId);
         const destino = this.obter(destinoId);
         if (!origem || !destino || origemId === destinoId ||
-            ehAgrupador(origem.type) || ehAgrupador(destino.type) ||
+            !ehConectavel(origem.type) || !ehConectavel(destino.type) ||
             origem.type === "flow" || destino.type === "flow") {
             return null;
         }

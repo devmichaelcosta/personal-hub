@@ -1838,6 +1838,45 @@ a:hover {
     cursor: move;
 }
 
+.diagram-resize-handle {
+    fill: var(--app-surface);
+    stroke: var(--cyan-primary);
+    stroke-width: 2;
+    cursor: move;
+    touch-action: none;
+}
+
+.diagram-resize-handle:hover,
+.diagram-resize-handle:focus-visible {
+    fill: var(--cyan-primary);
+    stroke: var(--app-surface);
+    outline: none;
+}
+
+.diagram-resize-n,
+.diagram-resize-s {
+    cursor: ns-resize;
+}
+
+.diagram-resize-e,
+.diagram-resize-w {
+    cursor: ew-resize;
+}
+
+.diagram-resize-ne,
+.diagram-resize-sw {
+    cursor: nesw-resize;
+}
+
+.diagram-resize-nw,
+.diagram-resize-se {
+    cursor: nwse-resize;
+}
+
+.diagram-separator-line {
+    pointer-events: stroke;
+}
+
 .diagram-node-label,
 .diagram-lane-label {
     fill: var(--app-text);
@@ -1988,7 +2027,7 @@ a:hover {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .diagram-properties label {
+.diagram-properties label {
         margin: 0;
     }
 
@@ -2004,6 +2043,20 @@ a:hover {
     .diagram-canvas-region {
         height: 520px;
     }
+}
+
+.diagram-style-controls {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.diagram-style-property {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.diagram-style-property[hidden] {
+    display: none;
 }
 
 @media (max-width: 560px) {

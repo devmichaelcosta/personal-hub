@@ -35,6 +35,7 @@ export class InteracoesCanvas {
         }
 
         const alvo = evento.target instanceof Element ? evento.target : null;
+        const alcaRedimensionamento = alvo?.closest("[data-resize-handle]");
         const alca = alvo?.closest("[data-connect-handle]");
         const elemento = alvo?.closest("[data-cell-id]");
 
@@ -48,6 +49,30 @@ export class InteracoesCanvas {
             this.#canvas.classList.add("is-panning");
             this.#capturarPonteiro(evento);
             evento.preventDefault();
+            return;
+        }
+
+        if (alcaRedimensionamento) {
+            const agrupador = this.#modelo.obter(alcaRedimensionamento.dataset.cellId);
+            if (!agrupador) {
+                return;
+            }
+            this.#selecionar(agrupador.id);
+            this.#estadoPonteiro = {
+                tipo: "redimensionar",
+                pointerId: evento.pointerId,
+                id: agrupador.id,
+                alca: alcaRedimensionamento.dataset.resizeHandle,
+                pontoInicial: this.#renderizador.pontoDoDiagrama(evento, this.#viewport.estado),
+                xInicial: agrupador.x,
+                yInicial: agrupador.y,
+                larguraInicial: agrupador.width,
+                alturaInicial: agrupador.height,
+                moveu: false
+            };
+            this.#capturarPonteiro(evento);
+            evento.preventDefault();
+            evento.stopPropagation();
             return;
         }
 
@@ -142,6 +167,28 @@ export class InteracoesCanvas {
             return;
         }
 
+        if (this.#estadoPonteiro.tipo === "redimensionar") {
+            const deslocamentoX = ponto.x - this.#estadoPonteiro.pontoInicial.x;
+            const deslocamentoY = ponto.y - this.#estadoPonteiro.pontoInicial.y;
+            if (!this.#estadoPonteiro.moveu && Math.hypot(deslocamentoX, deslocamentoY) < 2) {
+                return;
+            }
+            this.#estadoPonteiro.moveu = true;
+            const dimensoes = calcularRedimensionamentoAgrupador(
+                {
+                    x: this.#estadoPonteiro.xInicial,
+                    y: this.#estadoPonteiro.yInicial,
+                    width: this.#estadoPonteiro.larguraInicial,
+                    height: this.#estadoPonteiro.alturaInicial
+                },
+                this.#estadoPonteiro.alca,
+                deslocamentoX,
+                deslocamentoY
+            );
+            this.#modelo.atualizar(this.#estadoPonteiro.id, dimensoes);
+            return;
+        }
+
         if (this.#estadoPonteiro.tipo === "arrastar-fluxo") {
             const deslocamentoX = ponto.x - this.#estadoPonteiro.pontoInicial.x;
             const deslocamentoY = ponto.y - this.#estadoPonteiro.pontoInicial.y;
@@ -169,7 +216,7 @@ export class InteracoesCanvas {
             return;
         }
 
-        if ((estado.tipo === "arrastar" || estado.tipo === "arrastar-fluxo") && estado.moveu) {
+        if (["arrastar", "arrastar-fluxo", "redimensionar"].includes(estado.tipo) && estado.moveu) {
             this.#aoAlterar();
         } else if (estado.tipo === "conectar") {
             const alvo = document.elementFromPoint(evento.clientX, evento.clientY);
@@ -202,6 +249,36 @@ export class InteracoesCanvas {
         }
     }
 
+}
+
+const LARGURA_MINIMA_AGRUPADOR = 120;
+const ALTURA_MINIMA_AGRUPADOR = 100;
+
+export function calcularRedimensionamentoAgrupador(agrupador, alca, deslocamentoX, deslocamentoY) {
+    const moveEsquerda = alca.includes("w");
+    const moveDireita = alca.includes("e");
+    const moveTopo = alca.includes("n");
+    const moveBaixo = alca.includes("s");
+    let largura = agrupador.width;
+    let altura = agrupador.height;
+    let x = agrupador.x;
+    let y = agrupador.y;
+
+    if (moveEsquerda) {
+        largura = Math.max(LARGURA_MINIMA_AGRUPADOR, agrupador.width - deslocamentoX);
+        x = agrupador.x + agrupador.width - largura;
+    } else if (moveDireita) {
+        largura = Math.max(LARGURA_MINIMA_AGRUPADOR, agrupador.width + deslocamentoX);
+    }
+
+    if (moveTopo) {
+        altura = Math.max(ALTURA_MINIMA_AGRUPADOR, agrupador.height - deslocamentoY);
+        y = agrupador.y + agrupador.height - altura;
+    } else if (moveBaixo) {
+        altura = Math.max(ALTURA_MINIMA_AGRUPADOR, agrupador.height + deslocamentoY);
+    }
+
+    return { x, y, width: largura, height: altura };
 }
 
 function criarVerticesParaArrastar(fluxo, modelo) {

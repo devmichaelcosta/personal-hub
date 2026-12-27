@@ -10,6 +10,7 @@ import {
 } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/documento.mjs";
 import { calcularPontosFluxo } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/renderizador-svg.mjs";
 import { TIPO_ARQUITETURA } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/tipos-diagrama.mjs";
+import { calcularRedimensionamentoAgrupador } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/interacoes-canvas.mjs";
 
 const paleta = {
     fundo: "#102019",
@@ -182,4 +183,63 @@ test("usa a borda circular para a conexão de um início redimensionado", () => 
     const destino = { type: "action", x: 200, y: 0, width: 100, height: 48 };
 
     assert.deepEqual(calcularPontosFluxo(inicio, destino, []), [{ x: 97, y: 24 }, { x: 200, y: 24 }]);
+});
+
+test("redimensiona agrupadores pelas oito alças mantendo fixo o lado oposto", () => {
+    const original = { x: 100, y: 80, width: 240, height: 160 };
+    const esperado = [
+        ["e", 40, 0, { x: 100, y: 80, width: 280, height: 160 }],
+        ["w", -40, 0, { x: 60, y: 80, width: 280, height: 160 }],
+        ["s", 0, 40, { x: 100, y: 80, width: 240, height: 200 }],
+        ["n", 0, -40, { x: 100, y: 40, width: 240, height: 200 }],
+        ["se", 40, 40, { x: 100, y: 80, width: 280, height: 200 }],
+        ["sw", -40, 40, { x: 60, y: 80, width: 280, height: 200 }],
+        ["ne", 40, -40, { x: 100, y: 40, width: 280, height: 200 }],
+        ["nw", -40, -40, { x: 60, y: 40, width: 280, height: 200 }]
+    ];
+
+    for (const [alca, dx, dy, dimensoes] of esperado) {
+        assert.deepEqual(calcularRedimensionamentoAgrupador(original, alca, dx, dy), dimensoes, alca);
+    }
+});
+
+test("limita o tamanho mínimo do agrupador sem deslocar a borda oposta", () => {
+    const original = { x: 100, y: 80, width: 240, height: 160 };
+
+    assert.deepEqual(
+        calcularRedimensionamentoAgrupador(original, "nw", 500, 500),
+        { x: 220, y: 140, width: 120, height: 100 }
+    );
+});
+
+test("cria texto e linha como elementos editáveis sem permitir conexões por eles", () => {
+    const modelo = new ModeloDiagrama(criarDocumento(), TIPO_ARQUITETURA);
+    const texto = criarNo("text", 30, 40, paleta, {
+        tipoDiagrama: TIPO_ARQUITETURA,
+        label: "API pública",
+        fontSize: 24
+    });
+    const linha = criarNo("line", 30, 100, paleta, {
+        tipoDiagrama: TIPO_ARQUITETURA,
+        stroke: "#123456",
+        strokeWidth: 5
+    });
+    const servico = criarNo("service", 260, 40, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
+    [texto, linha, servico].forEach((no) => modelo.adicionar(no));
+
+    assert.equal(modelo.conectar(texto.id, servico.id, paleta), null);
+    assert.equal(modelo.conectar(linha.id, servico.id, paleta), null);
+    assert.deepEqual(
+        JSON.parse(serializarDocumento(modelo.documento)).cells.slice(0, 2).map((celula) => ({
+            type: celula.type,
+            label: celula.label,
+            fontSize: celula.fontSize,
+            stroke: celula.stroke,
+            strokeWidth: celula.strokeWidth
+        })),
+        [
+            { type: "text", label: "API pública", fontSize: 24, stroke: paleta.borda, strokeWidth: undefined },
+            { type: "line", label: "", fontSize: undefined, stroke: "#123456", strokeWidth: 5 }
+        ]
+    );
 });

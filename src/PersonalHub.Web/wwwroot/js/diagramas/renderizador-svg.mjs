@@ -1,4 +1,4 @@
-import { ehAgrupador, ehNoCircular } from "./tipos-diagrama.mjs";
+import { ehAgrupador, ehNoCircular, ehConectavel } from "./tipos-diagrama.mjs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -180,7 +180,35 @@ function criarNoSvg(no, estado) {
         : no.fill;
     const corTexto = no.usesDefaultLabelColor === false ? no.labelColor : padrao.texto;
 
-    if (no.type === "initial") {
+    if (no.type === "line") {
+        grupo.append(criarSvg("rect", {
+            x: "0",
+            y: "0",
+            width: String(no.width),
+            height: String(no.height),
+            fill: "transparent",
+            stroke: "transparent"
+        }));
+        grupo.append(criarSvg("line", {
+            x1: "0",
+            y1: String(no.height / 2),
+            x2: String(no.width),
+            y2: String(no.height / 2),
+            stroke: corBorda,
+            "stroke-width": String(no.strokeWidth ?? 2),
+            "stroke-linecap": "round",
+            class: "diagram-separator-line"
+        }));
+    } else if (no.type === "text") {
+        grupo.append(criarSvg("rect", {
+            x: "0",
+            y: "0",
+            width: String(no.width),
+            height: String(no.height),
+            fill: "transparent",
+            stroke: "transparent"
+        }));
+    } else if (no.type === "initial") {
         grupo.append(criarSvg("circle", {
             cx: String(no.width / 2), cy: String(no.height / 2), r: String(raioNoCircular(no)),
             fill: corBorda, stroke: corBorda, "stroke-width": "2"
@@ -230,21 +258,28 @@ function criarNoSvg(no, estado) {
     }
 
     if (!ehNoCircular(no.type)) {
+        const tamanhoFonte = no.type === "text" ? (no.fontSize ?? 14) : 14;
         const area = agrupador
             ? { x: 14, y: 15, width: no.width - 28, height: no.height - 28, align: "start" }
             : {
-                x: no.width / 2, y: (no.height + (icone ? 32 : 0)) / 2,
-                width: no.width - 24, height: no.height - (icone ? 42 : 18), align: "middle"
+                x: no.type === "text" ? 4 : no.width / 2,
+                y: no.type === "text"
+                    ? Math.max(0, (no.height - tamanhoFonte * 1.3) / 2)
+                    : (no.height + (icone ? 32 : 0)) / 2,
+                width: no.width - (no.type === "text" ? 8 : 24),
+                height: no.height - (icone ? 42 : 18),
+                align: no.type === "text" ? "start" : "middle"
             };
         grupo.append(criarTextoSvg(
             no.label,
             area,
             agrupador ? "diagram-lane-label" : "diagram-node-label",
-            corTexto
+            corTexto,
+            tamanhoFonte
         ));
     }
 
-    if (no.id === estado.selecionadoId && !agrupador) {
+    if (no.id === estado.selecionadoId && ehConectavel(no.type)) {
         grupo.append(criarSvg("circle", {
             cx: String(no.width), cy: String(no.height / 2), r: "9",
             class: "diagram-connect-handle",
@@ -259,7 +294,51 @@ function criarNoSvg(no, estado) {
         }));
     }
 
+    if (no.id === estado.selecionadoId && agrupador) {
+        adicionarAlcasRedimensionamento(grupo, no);
+    }
+
     return grupo;
+}
+
+function adicionarAlcasRedimensionamento(grupo, agrupador) {
+    const posicoes = {
+        nw: [0, 0],
+        n: [agrupador.width / 2, 0],
+        ne: [agrupador.width, 0],
+        e: [agrupador.width, agrupador.height / 2],
+        se: [agrupador.width, agrupador.height],
+        s: [agrupador.width / 2, agrupador.height],
+        sw: [0, agrupador.height],
+        w: [0, agrupador.height / 2]
+    };
+    const descricoes = {
+        nw: "pelo canto superior esquerdo",
+        n: "pela borda superior",
+        ne: "pelo canto superior direito",
+        e: "pela borda direita",
+        se: "pelo canto inferior direito",
+        s: "pela borda inferior",
+        sw: "pelo canto inferior esquerdo",
+        w: "pela borda esquerda"
+    };
+    const tamanho = 12;
+
+    for (const [alca, [x, y]] of Object.entries(posicoes)) {
+        grupo.append(criarSvg("rect", {
+            x: String(x - tamanho / 2),
+            y: String(y - tamanho / 2),
+            width: String(tamanho),
+            height: String(tamanho),
+            rx: "2",
+            class: `diagram-resize-handle diagram-resize-${alca}`,
+            "data-resize-handle": alca,
+            "data-cell-id": agrupador.id,
+            tabindex: "0",
+            role: "button",
+            "aria-label": `Redimensionar ${descricoes[alca]}`
+        }));
+    }
 }
 
 function criarFluxoSvg(fluxo, porId, selecionadoId, paleta) {
@@ -394,17 +473,19 @@ function obterPontoMedio(pontos) {
     return pontos[0];
 }
 
-function criarTextoSvg(texto, area, classe, corTexto) {
+function criarTextoSvg(texto, area, classe, corTexto, tamanhoFonte = 14) {
     const elemento = criarSvg("text", {
         x: String(area.x),
         y: String(area.y),
         class: classe,
+        "font-size": String(tamanhoFonte),
         style: `fill: ${corTexto}`,
         "text-anchor": area.align,
         "dominant-baseline": area.align === "middle" ? "middle" : "hanging"
     });
     const palavras = String(texto ?? "").split(/\s+/).filter(Boolean);
-    const maximoCaracteres = Math.max(8, Math.floor(area.width / 8));
+    const alturaLinha = tamanhoFonte * 1.3;
+    const maximoCaracteres = Math.max(1, Math.floor(area.width / (tamanhoFonte * 0.58)));
     const linhas = [];
     let linha = "";
     for (const palavra of palavras) {
@@ -420,7 +501,6 @@ function criarTextoSvg(texto, area, classe, corTexto) {
         linhas.push(linha);
     }
 
-    const alturaLinha = 18;
     const deslocamentoInicial = area.align === "middle"
         ? -((Math.max(linhas.length, 1) - 1) * alturaLinha) / 2
         : 0;

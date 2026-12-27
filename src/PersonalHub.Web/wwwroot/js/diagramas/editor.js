@@ -9,7 +9,13 @@ import { HistoricoDocumento } from "./historico.mjs";
 import { InteracoesCanvas } from "./interacoes-canvas.mjs";
 import { RenderizadorSvg, criarIconeNo } from "./renderizador-svg.mjs";
 import { CoordenadorSalvamento } from "./salvamento.mjs";
-import { TIPO_ARQUITETURA, TIPOS_DIAGRAMA, ehAgrupador, ehNoCircular } from "./tipos-diagrama.mjs";
+import {
+    TIPO_ARQUITETURA,
+    TIPOS_DIAGRAMA,
+    ehAgrupador,
+    ehNoCircular,
+    ehConectavel
+} from "./tipos-diagrama.mjs";
 import { normalizarDeltaScroll, ViewportDiagrama } from "./viewport.mjs";
 
 const root = document.getElementById("diagrama-editor");
@@ -75,6 +81,10 @@ function iniciarEditor(root) {
             tamanho: elemento.querySelector("#elemento-tamanho"),
             largura: elemento.querySelector("#elemento-largura"),
             altura: elemento.querySelector("#elemento-altura"),
+            tamanhoFonte: elemento.querySelector("#elemento-tamanho-fonte"),
+            propriedadeTamanhoFonte: elemento.querySelector("#elemento-tamanho-fonte-property"),
+            espessuraLinha: elemento.querySelector("#elemento-espessura-linha"),
+            propriedadeEspessuraLinha: elemento.querySelector("#elemento-espessura-linha-property"),
             preenchimento: elemento.querySelector("#elemento-fill-color"),
             campoPreenchimento: elemento.querySelector("#elemento-fill-property"),
             borda: elemento.querySelector("#elemento-border-color"),
@@ -126,6 +136,8 @@ function iniciarEditor(root) {
         controles.zoomMais.addEventListener("click", () => aplicarZoomPeloBotao(1));
         controles.zoomMenos.addEventListener("click", () => aplicarZoomPeloBotao(-1));
         controles.texto.addEventListener("input", atualizarTextoSelecionado);
+        controles.tamanhoFonte.addEventListener("change", atualizarEstiloTipografico);
+        controles.espessuraLinha.addEventListener("change", atualizarEstiloTipografico);
         controles.largura.addEventListener("change", atualizarTamanhoSelecionado);
         controles.altura.addEventListener("change", atualizarTamanhoSelecionado);
         controles.preenchimento.addEventListener("input", atualizarPreenchimentoSelecionado);
@@ -168,14 +180,19 @@ function iniciarEditor(root) {
         if (celula) {
             controles.texto.value = celula.label ?? "";
             const circular = ehNoCircular(celula.type);
-            controles.texto.disabled = circular;
             const ehConexao = celula.type === "flow";
+            const ehLinha = celula.type === "line";
+            controles.texto.disabled = circular || ehLinha;
             controles.texto.placeholder = ehConexao ? `Ex.: ${definicao.exemploConexao}` : "Texto do elemento";
             controles.tamanho.hidden = ehConexao;
             controles.largura.value = celula.width ?? "";
             controles.altura.value = celula.height ?? "";
             controles.altura.min = circular ? controles.largura.min : "24";
-            controles.campoPreenchimento.hidden = ehConexao || circular;
+            controles.propriedadeTamanhoFonte.hidden = celula.type !== "text";
+            controles.propriedadeEspessuraLinha.hidden = !ehLinha;
+            controles.tamanhoFonte.value = celula.fontSize ?? 14;
+            controles.espessuraLinha.value = celula.strokeWidth ?? 2;
+            controles.campoPreenchimento.hidden = ehConexao || circular || celula.type === "text" || ehLinha;
             controles.preenchimento.value = obterCorPreenchimento(celula);
             controles.borda.value = obterCorBorda(celula);
             controles.textoCor.value = obterCorTexto(celula);
@@ -229,7 +246,7 @@ function iniciarEditor(root) {
 
     function atualizarTextoSelecionado() {
         const celula = obterSelecionado();
-        if (!celula || ehNoCircular(celula.type)) {
+        if (!celula || ehNoCircular(celula.type) || celula.type === "line") {
             return;
         }
         modelo.atualizar(celula.id, { label: controles.texto.value });
@@ -251,7 +268,7 @@ function iniciarEditor(root) {
 
     function atualizarTamanhoSelecionado(evento) {
         const celula = obterSelecionado();
-        if (!celula || celula.type === "flow") {
+        if (!celula || celula.type === "flow" || celula.type === "text" || celula.type === "line") {
             return;
         }
 
@@ -269,6 +286,25 @@ function iniciarEditor(root) {
             controles.largura.value = valor;
             controles.altura.value = valor;
         }
+        marcarAlteracao();
+    }
+
+    function atualizarEstiloTipografico(evento) {
+        const celula = obterSelecionado();
+        if (!celula || (celula.type !== "text" && celula.type !== "line")) {
+            return;
+        }
+
+        const texto = celula.type === "text";
+        const campo = texto ? controles.tamanhoFonte : controles.espessuraLinha;
+        if (!campo.reportValidity()) {
+            campo.value = texto ? (celula.fontSize ?? 14) : (celula.strokeWidth ?? 2);
+            return;
+        }
+
+        modelo.atualizar(celula.id, texto
+            ? { fontSize: campo.valueAsNumber }
+            : { strokeWidth: campo.valueAsNumber });
         marcarAlteracao();
     }
 
