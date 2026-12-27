@@ -10,7 +10,7 @@ namespace PersonalHub.Infrastructure.Migrations
 {
     [DbContext(typeof(PersonalHubContext))]
     [Migration("20211212232049_renomeandotables")]
-    partial class renomeandotables
+    partial class RenomeandoTabelas
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace PersonalHub.Infrastructure.Migrations
 {
-    public partial class asf : Migration
+    public partial class Asf : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
