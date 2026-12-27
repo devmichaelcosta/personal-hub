@@ -23,7 +23,7 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
         _httpClient.DefaultRequestHeaders.AcceptEncoding.ParseAdd("gzip, deflate, br");
     }
 
-    internal static SocketsHttpHandler CriarHandler() =>
+    private static SocketsHttpHandler CriarHandler() =>
         new()
         {
             AllowAutoRedirect = false,
