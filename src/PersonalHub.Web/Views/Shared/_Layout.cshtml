@@ -29,6 +29,7 @@
         string actionAtual = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
         bool dashboardAtivo = controllerAtual == "Home" && actionAtual == "Dashboard";
         bool relatoriosAtivo = controllerAtual == "Home" && actionAtual == "Relatorios";
+        bool comprasFuturasAtivo = controllerAtual == "ComprasFuturas";
     }
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm app-navbar border-bottom box-shadow mb-3">
@@ -55,6 +56,9 @@
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link @(controllerAtual == "Rendimentos" ? "active" : "")" asp-area="" asp-controller="Rendimentos" asp-action="Index">Rendimentos</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(comprasFuturasAtivo ? "active" : "")" asp-area="" asp-controller="ComprasFuturas" asp-action="Index">Compras futuras</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link @(relatoriosAtivo ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Relatorios">Relatórios</a>

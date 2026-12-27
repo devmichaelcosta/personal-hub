@@ -2,6 +2,7 @@ using PersonalHub.Web.Filters;
 using PersonalHub.Web.Services.Chat;
 using PersonalHub.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc.DataAnnotations;
+using PersonalHub.Web.Services.ComprasFuturas;
 
 namespace PersonalHub.Web.Configurations
 {
@@ -16,6 +17,10 @@ namespace PersonalHub.Web.Configurations
             });
             services.AddScoped<IChatConcurrencyLockService, ChatConcurrencyLockService>();
             services.AddScoped<ChatAssistenteService>();
+            services.AddSingleton<ExtratorPrecoHtml>();
+            services.AddSingleton<ILeitorPrecoPagina, LeitorPrecoPagina>();
+            services.AddScoped<ServicoVerificacaoCompraFutura>();
+            services.AddHostedService<VerificadorComprasFuturasBackgroundService>();
 
 
             //builder.Services.AddHttpClient<DespesaApiClient>(config =>

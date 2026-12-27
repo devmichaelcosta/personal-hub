@@ -2,7 +2,7 @@
 
 ## Pre-requisitos
 
-- .NET SDK compativel com `net10.0`
+- .NET SDK 10.0.405 ou superior, com runtime .NET 10.0.16 ou superior
 - SQL Server ou SQL Server Express
 - Visual Studio, Rider ou VS Code
 - PowerShell
@@ -23,6 +23,16 @@ dotnet test PersonalHub.sln
 ```
 
 Os testes de integração SQL podem usar `CHAT_INTEGRATION_TEST_CONNECTION` e `PERSONALHUB_INTEGRATION_TEST_CONNECTION`. Aponte essas variáveis para uma instância de teste descartável com permissão para criar e remover bancos; cada teste cria seu próprio banco temporário e o exclui ao terminar. Nunca use connection string de produção, de desenvolvimento com dados pessoais ou de um banco com falhas de armazenamento.
+
+Para persistir uma conexão de teste sem senha no perfil do usuário do Windows, defina as variáveis de usuário no PowerShell. Elas passam a valer em novos processos:
+
+```powershell
+$connection = "Server=<instancia-sql-de-teste>;Database=master;Integrated Security=True;TrustServerCertificate=True;"
+[Environment]::SetEnvironmentVariable("CHAT_INTEGRATION_TEST_CONNECTION", $connection, "User")
+[Environment]::SetEnvironmentVariable("PERSONALHUB_INTEGRATION_TEST_CONNECTION", $connection, "User")
+```
+
+Use somente uma instância descartável dedicada aos testes. Não grave credenciais SQL em variáveis de usuário nem em arquivos versionados.
 
 Exemplo com LocalDB:
 

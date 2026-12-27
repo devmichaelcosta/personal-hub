@@ -12,6 +12,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: documentar User Secrets para `ContextConnection`.
 - Concluido: migrar a conexao local do MVC para User Secrets e remover connection strings reais dos arquivos `appsettings.*.json` do MVC.
 - Concluido: documentar rotina para processos que travam DLL/PDB durante `dotnet build`.
+- Concluído: atualizar pacotes de identidade, Entity Framework Core e criptografia para .NET 10.0.16, remover os alertas NuGet conhecidos e documentar a configuração persistente das variáveis dos testes de integração SQL.
 
 ### P1
 
@@ -32,6 +33,9 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: consolidar a query de listagem/filtro de despesas entre MVC e camada de aplicacao.
 
 ## Features de produto
+
+- Concluído (protótipo visual): criar interface de cadastro rápido e acompanhamento de compras futuras com múltiplos links de lojas, preço-alvo e estado de verificação; persistência e verificação automática ficam para a implementação funcional.
+- Concluído (issue #25): implementar módulo completo de compras futuras, incluindo persistência, acompanhamento genérico de preços, histórico, isolamento por usuário, limites e proteções contra SSRF, e correção dos ícones nos links; migration aplicada apenas em `Despesas-dev`, testes automatizados e interface verificadas em claro/escuro e viewport móvel. Sem deploy.
 
 - Concluído: cadastrar faturas pontuais de cartão com itens, responsáveis e detalhamento no dashboard, respeitando o filtro de usuários e preservando os valores decimais enviados na cultura `pt-BR` (issue #3).
 
@@ -106,7 +110,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 - Promovido para P0: evoluir dashboard mensal com totais, despesas em aberto, pagas e vencidas.
 - Concluido: adicionar fluxo mais claro para marcar parcelas como pagas no dashboard.
-- Parcial (issue #4): implementados os ajustes no cadastro de despesas com cartao, estados visuais, acoes em lote do dashboard - incluindo reverter pagamentos - e indicadores responsivos; a tabela do dashboard usa DataTables com busca, ordenacao e paginacao. Os fluxos de pagar e reverter parcelas e ocorrencias recorrentes passam em testes de integracao num banco LocalDB descartavel, e a interface foi conferida no Orca em temas claro/escuro e largura movel. A validacao em `Despesas-dev` permanece pendente devido ao erro de I/O SQL Server 823; a issue segue aberta. Especificacao em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
+- Concluído (issue #4): cadastro de despesas com cartão, estados visuais, ações em lote do dashboard, indicadores responsivos e DataTables com busca, ordenação e paginação; pagar/desfazer pagamento validados em banco descartável e em `Despesas-dev` com transação revertida; migration `ChatRequestIdempotency` aplicada após backup verificado. Interface conferida no Orca em temas claro/escuro e largura móvel. Especificação em `docs/specs/ajustes-despesas-cartao-dashboard.md`.
 
 ### P3
 
