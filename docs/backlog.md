@@ -24,6 +24,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: revisar e zerar warnings de nullable no build.
 - Concluído: documentar o ciclo de issues e PRs, incluindo fechamento após validação e integração final em `main`.
 - Concluído: definir `C:\dev\worktrees` como local obrigatório para novas worktrees deste projeto.
+- Concluído: versionar skills e instruções especializadas para agentes, incluindo fluxos de GitHub e validação visual com Orca.
 
 ### P2
 
@@ -31,6 +32,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluido: cobrir atualizacao de despesas com testes.
 - Concluido: ajustar resposta de exclusao de despesas na camada de aplicacao.
 - Concluido: consolidar a query de listagem/filtro de despesas entre MVC e camada de aplicacao.
+- Concluido: corrigir warnings CS8981 nas classes das migrations legadas sem alterar seus IDs ou operacoes.
 
 ## Features de produto
 
@@ -102,9 +104,12 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 
 - Concluído: implementar assistente completo de despesas por chat com IA local, incluindo consultas, relatórios, cadastro por texto/imagem e histórico persistente; confirmação individual ou em lote atômica; edição revisável da despesa inteira seguindo o fluxo do dashboard; proteção contra duplicidades em despesas, parcelas e ocorrências recorrentes; e detecção de propostas desatualizadas. Especificação em `docs/specs/chat-consulta-despesas.md`.
 - Concluído: corrigir a identificação de despesa na edição pelo chat quando o usuário informa o título atual após “de título”, inclusive entre aspas, e extrair corretamente valor monetário seguido de `€`.
+- Concluído (issue #24): reestruturar o editor de diagramas UML para SVG e JavaScript nativos, sem JointJS ou dependências pagas; manter o formato persistido v1, permitir editar preenchimento, borda e labels, e validar autorização, persistência, interações, histórico, temas, responsividade e salvamento em teste manual isolado.
+
 - Concluído: entregar as melhorias das issues #6–#12 no chat: validação estrita de filtros, histórico paginado, cancelamento com reenvio idempotente, acessibilidade mobile, sugestões iniciais, prévia de imagens e tabelas responsivas.
 - Concluído: corrigir o toque no diálogo de confirmação do chat em telas pequenas, cobrir intervalos de consulta/comparação inválidos e o limite de dez anos, e mover os locks específicos de SQL Server para a Infraestrutura.
 - Concluído: corrigir achados da revisão do PR #15: validar a conversa antes de adquirir lock em mensagem, preservar envio pendente e retry durante recargas completas do histórico e diferenciar rejeições HTTP definitivas de falhas de transporte.
+
 
 ### P2
 

@@ -130,4 +130,17 @@ O app MVC chama `GerarDadosDefaultDoApp()` durante a inicializacao. Antes de alt
 - O projeto usa `net10.0`.
 - Arquivos em `bin` podem ficar travados pelo Visual Studio ou IIS Express.
 - O registro do MediatR na API carrega handlers da camada de aplicacao.
-- Warnings de nullable existem em dominio, aplicacao e MVC.
+- O build normal deve terminar sem avisos; investigue avisos novos em vez de tratá-los como baseline.
+
+## Operações GitHub com OpenCode
+
+O agente de projeto `github-ops` usa `gh` para operações de issues e pull requests. Ele pode ler os arquivos de instrução e executar comandos GitHub, mas não edita arquivos do projeto nem faz merge. Faça push ou publique um pull request somente quando o usuário pedir.
+
+O launcher opcional mantém dados, configuração, cache e estado do OpenCode em `.opencode-sandbox/`, ignorado pelo Git:
+
+```powershell
+.\scripts\opencode-github.ps1 -Prompt "Revise a issue #123 e resuma os critérios de aceite"
+.\scripts\opencode-github.ps1 -Prompt "Prepare a descrição do pull request atual" -Model "provider/model"
+```
+
+O CLI `gh` deve estar autenticado antes de usar o agente. Não passe tokens no prompt nem os grave no repositório; prefira a sessão autenticada do `gh` ou variáveis de ambiente protegidas.
