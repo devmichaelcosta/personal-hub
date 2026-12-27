@@ -48,7 +48,10 @@ export function criarNo(tipo, x, y, paleta, opcoes = {}) {
         height: opcoes.height ?? definicao.altura,
         label: opcoes.label ?? definicao.rotulo ?? definicao.nome,
         ...(tipo === "text" ? { fontSize: opcoes.fontSize ?? 14 } : {}),
-        ...(tipo === "line" ? { strokeWidth: opcoes.strokeWidth ?? 2 } : {}),
+        ...(tipo === "line" ? {
+            strokeWidth: opcoes.strokeWidth ?? 2,
+            rotation: opcoes.rotation ?? 0
+        } : {}),
         usesDefaultColors: opcoes.usesDefaultColors ?? true,
         usesDefaultFill: opcoes.usesDefaultFill ?? true,
         usesDefaultStroke: opcoes.usesDefaultStroke ?? true,

@@ -167,9 +167,12 @@ export class RenderizadorSvg {
 
 function criarNoSvg(no, estado) {
     const agrupador = ehAgrupador(no.type);
+    const transformacao = no.type === "line"
+        ? `translate(${no.x} ${no.y}) rotate(${no.rotation ?? 0} ${no.width / 2} ${no.height / 2})`
+        : `translate(${no.x} ${no.y})`;
     const grupo = criarSvg("g", {
         class: `diagram-node diagram-node-${no.type}${no.id === estado.selecionadoId ? " is-selected" : ""}`,
-        transform: `translate(${no.x} ${no.y})`,
+        transform: transformacao,
         "data-cell-id": no.id,
         tabindex: no.id === estado.selecionadoId ? "0" : "-1"
     });
@@ -297,8 +300,41 @@ function criarNoSvg(no, estado) {
     if (no.id === estado.selecionadoId && agrupador) {
         adicionarAlcasRedimensionamento(grupo, no);
     }
+    if (no.id === estado.selecionadoId && no.type === "line") {
+        adicionarAlcasLinha(grupo, no);
+    }
 
     return grupo;
+}
+
+function adicionarAlcasLinha(grupo, linha) {
+    const alcas = [
+        { tipo: "start", x: 0, y: linha.height / 2, rotulo: "Estender pela ponta inicial" },
+        { tipo: "end", x: linha.width, y: linha.height / 2, rotulo: "Estender pela ponta final" },
+        { tipo: "rotate", x: linha.width / 2, y: -32, rotulo: "Rotacionar linha" }
+    ];
+
+    grupo.append(criarSvg("line", {
+        x1: String(linha.width / 2),
+        y1: String(linha.height / 2),
+        x2: String(linha.width / 2),
+        y2: "-23",
+        class: "diagram-line-rotation-stem",
+        "pointer-events": "none"
+    }));
+    for (const alca of alcas) {
+        grupo.append(criarSvg("circle", {
+            cx: String(alca.x),
+            cy: String(alca.y),
+            r: alca.tipo === "rotate" ? "7" : "6",
+            class: `diagram-line-handle diagram-line-handle-${alca.tipo}`,
+            "data-cell-id": linha.id,
+            "data-line-handle": alca.tipo,
+            tabindex: "0",
+            role: "button",
+            "aria-label": alca.rotulo
+        }));
+    }
 }
 
 function adicionarAlcasRedimensionamento(grupo, agrupador) {

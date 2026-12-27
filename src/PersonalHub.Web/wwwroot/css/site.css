@@ -1877,6 +1877,35 @@ a:hover {
     pointer-events: stroke;
 }
 
+.diagram-line-handle {
+    fill: var(--app-surface);
+    stroke: var(--cyan-primary);
+    stroke-width: 2;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.diagram-line-handle:hover,
+.diagram-line-handle:focus-visible {
+    fill: var(--cyan-primary);
+    stroke: var(--app-surface);
+    outline: none;
+}
+
+.diagram-line-handle-rotate {
+    cursor: grab;
+}
+
+.diagram-line-handle-rotate:active {
+    cursor: grabbing;
+}
+
+.diagram-line-rotation-stem {
+    stroke: var(--cyan-primary);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
+}
+
 .diagram-node-label,
 .diagram-lane-label {
     fill: var(--app-text);

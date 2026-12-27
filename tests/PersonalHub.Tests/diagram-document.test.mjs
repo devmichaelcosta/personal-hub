@@ -10,7 +10,11 @@ import {
 } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/documento.mjs";
 import { calcularPontosFluxo } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/renderizador-svg.mjs";
 import { TIPO_ARQUITETURA } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/tipos-diagrama.mjs";
-import { calcularRedimensionamentoAgrupador } from "../../src/PersonalHub.Web/wwwroot/js/diagramas/interacoes-canvas.mjs";
+import {
+    calcularRedimensionamentoAgrupador,
+    calcularRedimensionamentoLinha,
+    calcularRotacaoLinha
+} from "../../src/PersonalHub.Web/wwwroot/js/diagramas/interacoes-canvas.mjs";
 
 const paleta = {
     fundo: "#102019",
@@ -222,7 +226,8 @@ test("cria texto e linha como elementos editáveis sem permitir conexões por el
     const linha = criarNo("line", 30, 100, paleta, {
         tipoDiagrama: TIPO_ARQUITETURA,
         stroke: "#123456",
-        strokeWidth: 5
+        strokeWidth: 5,
+        rotation: 45
     });
     const servico = criarNo("service", 260, 40, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
     [texto, linha, servico].forEach((no) => modelo.adicionar(no));
@@ -235,11 +240,39 @@ test("cria texto e linha como elementos editáveis sem permitir conexões por el
             label: celula.label,
             fontSize: celula.fontSize,
             stroke: celula.stroke,
-            strokeWidth: celula.strokeWidth
+            strokeWidth: celula.strokeWidth,
+            rotation: celula.rotation
         })),
         [
-            { type: "text", label: "API pública", fontSize: 24, stroke: paleta.borda, strokeWidth: undefined },
-            { type: "line", label: "", fontSize: undefined, stroke: "#123456", strokeWidth: 5 }
+            { type: "text", label: "API pública", fontSize: 24, stroke: paleta.borda, strokeWidth: undefined, rotation: undefined },
+            { type: "line", label: "", fontSize: undefined, stroke: "#123456", strokeWidth: 5, rotation: 45 }
         ]
+    );
+});
+
+test("altera o comprimento da linha pela ponta sem mover a outra extremidade", () => {
+    const linha = { x: 0, y: 0, width: 100, height: 24, rotation: 0 };
+
+    assert.deepEqual(
+        calcularRedimensionamentoLinha(linha, "end", { x: 160, y: 12 }),
+        { x: 0, y: 0, width: 160, height: 24, rotation: 0 }
+    );
+});
+
+test("preserva a inclinação ao aumentar uma linha rotacionada", () => {
+    const linha = { x: 0, y: 0, width: 100, height: 24, rotation: 90 };
+
+    assert.deepEqual(
+        calcularRedimensionamentoLinha(linha, "end", { x: 50, y: 92 }),
+        { x: -15, y: 15, width: 130, height: 24, rotation: 90 }
+    );
+});
+
+test("calcula rotação ao arrastar a alça em torno do centro", () => {
+    const linha = { x: 0, y: 0, width: 100, height: 24, rotation: 0 };
+
+    assert.equal(
+        calcularRotacaoLinha(linha, { x: 50, y: -18 }, { x: 80, y: 12 }),
+        90
     );
 });

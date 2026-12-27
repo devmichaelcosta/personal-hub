@@ -110,6 +110,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluído: ampliar Diagramas com seleção e filtro por tipo, paletas de Atividade UML e Arquitetura de Sistemas, conexões rotuladas e áreas de agrupamento; preservar os documentos UML v1 e manter o editor em SVG e JavaScript nativos.
 - Concluído: redimensionar áreas de agrupamento selecionadas pelas oito alças de borda/canto, preservando a posição dos elementos internos e o lado oposto ao arraste.
 - Concluído: adicionar elementos de texto com tamanho/cor de fonte e linhas separadoras com cor/espessura editáveis a diagramas UML e de arquitetura.
+- Concluído: permitir redimensionar linhas separadoras pelas duas extremidades e rotacioná-las por uma alça própria, preservando e validando a geometria ao salvar.
 
 - Concluído: entregar as melhorias das issues #6–#12 no chat: validação estrita de filtros, histórico paginado, cancelamento com reenvio idempotente, acessibilidade mobile, sugestões iniciais, prévia de imagens e tabelas responsivas.
 - Concluído: corrigir o toque no diálogo de confirmação do chat em telas pequenas, cobrir intervalos de consulta/comparação inválidos e o limite de dez anos, e mover os locks específicos de SQL Server para a Infraestrutura.

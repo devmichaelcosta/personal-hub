@@ -160,7 +160,7 @@ public class ValidarDocumentoDiagramaTestes
         const string documento = """
             {"version":1,"cells":[
               {"id":"texto","type":"text","x":10,"y":20,"width":180,"height":48,"label":"API pública","fontSize":24,"labelColor":"#123456"},
-              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5},
+              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5,"rotation":90},
               {"id":"api","type":"service","x":300,"y":20,"width":164,"height":88},
               {"id":"fluxo","type":"flow","sourceId":"texto","targetId":"api"}
             ]}
@@ -178,7 +178,7 @@ public class ValidarDocumentoDiagramaTestes
         const string documento = """
             {"version":1,"cells":[
               {"id":"texto","type":"text","x":10,"y":20,"width":180,"height":48,"label":"API pública","fontSize":24,"labelColor":"#123456"},
-              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5},
+              {"id":"linha","type":"line","x":10,"y":90,"width":220,"height":24,"stroke":"#654321","strokeWidth":5,"rotation":90},
               {"id":"api","type":"service","x":300,"y":20,"width":164,"height":88}
             ]}
             """;
@@ -191,11 +191,13 @@ public class ValidarDocumentoDiagramaTestes
         Assert.Contains("\"labelColor\":\"#123456\"", normalizado);
         Assert.Contains("\"stroke\":\"#654321\"", normalizado);
         Assert.Contains("\"strokeWidth\":5", normalizado);
+        Assert.Contains("\"rotation\":90", normalizado);
     }
 
     [Theory]
     [InlineData("""{"version":1,"cells":[{"id":"texto","type":"text","x":0,"y":0,"width":180,"height":48,"fontSize":97}]}""")]
     [InlineData("""{"version":1,"cells":[{"id":"linha","type":"line","x":0,"y":0,"width":220,"height":24,"strokeWidth":0}]}""")]
+    [InlineData("""{"version":1,"cells":[{"id":"linha","type":"line","x":0,"y":0,"width":220,"height":24,"rotation":361}]}""")]
     public void TryNormalize_RejeitaEstilosDeTextoELinhaForaDosLimites(string documento)
     {
         Assert.False(ValidarDocumentoDiagrama.TryNormalize(

@@ -141,7 +141,8 @@ public static partial class ValidarDocumentoDiagrama
                     return false;
                 }
                 if (tipo == "line" &&
-                    !TryAdicionarNumeroOpcional(celula, "strokeWidth", 1, 20, 2, no))
+                    (!TryAdicionarNumeroOpcional(celula, "strokeWidth", 1, 20, 2, no) ||
+                     !TryAdicionarNumeroOpcional(celula, "rotation", 0, 360, 0, no)))
                 {
                     return false;
                 }
