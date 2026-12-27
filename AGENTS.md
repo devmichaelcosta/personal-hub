@@ -26,6 +26,26 @@
 - Atualize `docs/backlog.md` em toda entrega.
 - Para o ciclo e fechamento de issues/PRs, siga `docs/development.md#ciclo-de-issues-e-pull-requests`; feche issues após validar os critérios e integrar a entrega final em `main`.
 
+## Agent skills
+
+Quando uma skill em `.agents/skills/` corresponder à tarefa, leia somente essa skill antes de trabalhar.
+
+### Issue tracker
+
+GitHub Issues é o rastreador deste repositório. Consulte `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Consulte `docs/agents/domain.md` para glossário e decisões arquiteturais.
+
+### Testes visuais
+
+Para validar a interface, siga `docs/agents/orca-ui-testing.md`.
+
+### Operações GitHub
+
+Para operações de issues e PRs com OpenCode, use `.opencode/agents/github-ops.md`; o launcher opcional fica em `scripts/opencode-github.ps1`.
+
 ## Banco e segredos
 
 - Leia `src/PersonalHub.Infrastructure/Data/PersonalHubContext.cs` e as migrations antes de mudanças de persistência.

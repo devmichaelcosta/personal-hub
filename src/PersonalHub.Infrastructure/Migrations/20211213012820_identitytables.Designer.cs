@@ -10,7 +10,7 @@ namespace PersonalHub.Infrastructure.Migrations
 {
     [DbContext(typeof(PersonalHubContext))]
     [Migration("20211213012820_identitytables")]
-    partial class identitytables
+    partial class IdentityTables
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace PersonalHub.Infrastructure.Migrations
 {
-    public partial class rendimentos : Migration
+    public partial class Rendimentos : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {

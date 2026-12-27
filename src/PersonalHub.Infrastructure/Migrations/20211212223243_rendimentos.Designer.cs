@@ -10,7 +10,7 @@ namespace PersonalHub.Infrastructure.Migrations
 {
     [DbContext(typeof(PersonalHubContext))]
     [Migration("20211212223243_rendimentos")]
-    partial class rendimentos
+    partial class Rendimentos
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
