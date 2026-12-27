@@ -1,5 +1,7 @@
 using System.IO;
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,14 +18,14 @@ public class ComprasFuturasExtratorPrecoTestes
     [InlineData("gzip")]
     [InlineData("deflate")]
     [InlineData("br")]
-    public void Leitor_DeveDescompactarCorpoComprimido(string codificacao)
+    public async Task Leitor_DeveDescompactarRespostaHttpEExtrairPreco(string codificacao)
     {
         const string html = "<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"offers\":{\"@type\":\"Offer\",\"price\":149.9}}</script></html>";
         using MemoryStream comprimido = new();
         using (Stream compressor = codificacao switch
         {
             "gzip" => new GZipStream(comprimido, CompressionMode.Compress, leaveOpen: true),
-            "deflate" => new DeflateStream(comprimido, CompressionMode.Compress, leaveOpen: true),
+            "deflate" => new ZLibStream(comprimido, CompressionMode.Compress, leaveOpen: true),
             "br" => new BrotliStream(comprimido, CompressionMode.Compress, leaveOpen: true),
             _ => throw new System.ArgumentOutOfRangeException(nameof(codificacao))
         })
@@ -31,15 +33,41 @@ public class ComprasFuturasExtratorPrecoTestes
             compressor.Write(Encoding.UTF8.GetBytes(html));
         }
 
-        using Stream descompactado = LeitorPrecoPagina.DescompactarConteudo(
-            new MemoryStream(comprimido.ToArray()),
-            [codificacao]);
-        using StreamReader reader = new(descompactado, Encoding.UTF8);
+        using HttpResponseMessage response = new(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(comprimido.ToArray())
+        };
+        response.Content.Headers.ContentEncoding.Add(codificacao);
 
-        ResultadoLeituraPreco resultado = _extrator.Extrair(reader.ReadToEnd());
+        ResultadoLeituraPreco resultado = await LeitorPrecoPagina.LerRespostaAsync(
+            response,
+            _extrator,
+            CancellationToken.None);
 
         Assert.True(resultado.Sucesso);
         Assert.Equal(149.90m, resultado.Preco);
+    }
+
+    [Fact]
+    public async Task Leitor_DeveAplicarLimiteAoConteudoDescompactado()
+    {
+        using MemoryStream comprimido = new();
+        using (GZipStream compressor = new(comprimido, CompressionMode.Compress, leaveOpen: true))
+            compressor.Write(new byte[2_000_001]);
+
+        using HttpResponseMessage response = new(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(comprimido.ToArray())
+        };
+        response.Content.Headers.ContentEncoding.Add("gzip");
+
+        ResultadoLeituraPreco resultado = await LeitorPrecoPagina.LerRespostaAsync(
+            response,
+            _extrator,
+            CancellationToken.None);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains("limite de tamanho", resultado.Erro);
     }
 
     [Fact]
