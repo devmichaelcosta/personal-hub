@@ -5,6 +5,8 @@
 
 # User-specific files
 *.rsuser
+docs/development.local.md
+.opencode-sandbox/
 *.suo
 *.user
 *.userosscache
