@@ -39,6 +39,7 @@ Este backlog separa preparacao tecnica de features de produto para facilitar tar
 - Concluído (protótipo visual): criar interface de cadastro rápido e acompanhamento de compras futuras com múltiplos links de lojas, preço-alvo e estado de verificação; persistência e verificação automática ficam para a implementação funcional.
 - Concluído (issue #25): implementar módulo completo de compras futuras, incluindo persistência, acompanhamento genérico de preços, histórico, isolamento por usuário, limites e proteções contra SSRF, e correção dos ícones nos links; migration aplicada apenas em `Despesas-dev`, testes automatizados (incluindo validação de preço em `pt-BR`) e interface verificadas em claro/escuro e viewport móvel. Sem deploy.
 - Correção em andamento: descompactar respostas HTTP gzip/deflate/brotli para que o leitor de preços consiga processar o HTML das lojas.
+- Compras futuras: ignorar CSS, scripts e comentários na leitura de preços em elementos HTML, evitando registrar números do código da página como preço.
 
 - Concluído: cadastrar faturas pontuais de cartão com itens, responsáveis e detalhamento no dashboard, respeitando o filtro de usuários e preservando os valores decimais enviados na cultura `pt-BR` (issue #3).
 

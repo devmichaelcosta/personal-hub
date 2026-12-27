@@ -57,6 +57,47 @@ public class ComprasFuturasExtratorPrecoTestes
     }
 
     [Fact]
+    public void Extrair_DeveIgnorarNumerosNoCssAntesDoPrecoDaOferta()
+    {
+        const string html = """
+            <div id="corePrice_feature_div">
+                <style>.reinventPriceAccordionT2 .a-price-whole { font-size: 28px; }</style>
+                <span class="a-price"><span class="a-offscreen">R$117,90</span></span>
+            </div>
+            """;
+
+        ResultadoLeituraPreco resultado = _extrator.Extrair(html);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(117.90m, resultado.Preco);
+    }
+
+    [Theory]
+    [InlineData("<style>.price2 { font-size: 28px; }</style>")]
+    [InlineData("<script>const price2 = 28;</script>")]
+    [InlineData("<!-- <span class='price'>R$ 28,00</span> -->")]
+    public void Extrair_NaoDeveConfirmarPrecoAPartirDeCodigo(string codigo)
+    {
+        string html = $"""<div id="corePrice_feature_div">{codigo}</div>""";
+
+        ResultadoLeituraPreco resultado = _extrator.Extrair(html);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Null(resultado.Preco);
+    }
+
+    [Fact]
+    public void Extrair_NaoDeveConfundirAtributoComInicioDeComentario()
+    {
+        const string html = """<div data-example="<!--"></div><span class="price">R$117,90</span>""";
+
+        ResultadoLeituraPreco resultado = _extrator.Extrair(html);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(117.90m, resultado.Preco);
+    }
+
+    [Fact]
     public void Extrair_SemPrecoDeveRetornarFalhaExplicita()
     {
         ResultadoLeituraPreco resultado = _extrator.Extrair("<html><title>Produto</title><body>Consulte disponibilidade.</body></html>");
