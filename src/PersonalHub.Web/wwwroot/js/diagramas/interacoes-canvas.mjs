@@ -27,11 +27,6 @@ export class InteracoesCanvas {
         this.#canvas.addEventListener("pointerup", (evento) => this.#aoFinalizarPonteiro(evento));
         this.#canvas.addEventListener("pointercancel", (evento) => this.#aoFinalizarPonteiro(evento));
         this.#canvas.addEventListener("lostpointercapture", (evento) => this.#aoFinalizarPonteiro(evento));
-        this.#canvas.addEventListener("click", (evento) => {
-            if (!evento.target.closest("[data-cell-id]")) {
-                this.#selecionar(null);
-            }
-        });
     }
 
     #aoIniciarPonteiro(evento) {
@@ -77,6 +72,7 @@ export class InteracoesCanvas {
         }
 
         if (!elemento) {
+            this.#selecionar(null);
             return;
         }
 

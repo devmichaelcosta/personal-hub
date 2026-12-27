@@ -156,7 +156,7 @@ test("recalcula as extremidades da seta na borda dos elementos movidos", () => {
     assert.deepEqual(pontos, [{ x: 100, y: 25 }, { x: 250, y: 25 }]);
 });
 
-test("restaura arquitetura pelo histórico sem ligar ou mover elementos com a área de agrupamento", () => {
+test("restaura um documento de arquitetura e trata a área de agrupamento como visual", () => {
     const modelo = new ModeloDiagrama(criarDocumento(), TIPO_ARQUITETURA);
     const grupo = criarNo("group", 0, 0, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
     const cliente = criarNo("client", 40, 80, paleta, { tipoDiagrama: TIPO_ARQUITETURA });
@@ -175,4 +175,11 @@ test("restaura arquitetura pelo histórico sem ligar ou mover elementos com a á
     modelo.substituir(salvo);
     assert.equal(modelo.obter(grupo.id).x, 0);
     assert.equal(modelo.obter(conexao.id).label, "HTTPS");
+});
+
+test("usa a borda circular para a conexão de um início redimensionado", () => {
+    const inicio = { type: "initial", x: 0, y: 0, width: 150, height: 48 };
+    const destino = { type: "action", x: 200, y: 0, width: 100, height: 48 };
+
+    assert.deepEqual(calcularPontosFluxo(inicio, destino, []), [{ x: 97, y: 24 }, { x: 200, y: 24 }]);
 });

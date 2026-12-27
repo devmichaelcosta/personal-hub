@@ -1,4 +1,4 @@
-import { ehAgrupador } from "./tipos-diagrama.mjs";
+import { ehAgrupador, ehNoCircular } from "./tipos-diagrama.mjs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -182,7 +182,7 @@ function criarNoSvg(no, estado) {
 
     if (no.type === "initial") {
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(no.width, no.height) / 2 - 2),
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(raioNoCircular(no)),
             fill: corBorda, stroke: corBorda, "stroke-width": "2"
         }));
         grupo.append(criarSvg("circle", {
@@ -191,12 +191,12 @@ function criarNoSvg(no, estado) {
         }));
     } else if (no.type === "final") {
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(no.width, no.height) / 2 - 3),
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(raioNoCircular(no)),
             fill: no.usesDefaultColors ? "transparent" : corFundo,
             stroke: corBorda, "stroke-width": "4"
         }));
         grupo.append(criarSvg("circle", {
-            cx: String(no.width / 2), cy: String(no.height / 2), r: "12",
+            cx: String(no.width / 2), cy: String(no.height / 2), r: String(Math.min(12, raioNoCircular(no) * 0.6)),
             fill: corBorda
         }));
     } else if (no.type === "decision") {
@@ -229,7 +229,7 @@ function criarNoSvg(no, estado) {
         }));
     }
 
-    if (no.type !== "initial" && no.type !== "final") {
+    if (!ehNoCircular(no.type)) {
         const area = agrupador
             ? { x: 14, y: 15, width: no.width - 28, height: no.height - 28, align: "start" }
             : {
@@ -344,10 +344,23 @@ export function calcularPontosFluxo(origem, destino, vertices) {
 function pontoNaBorda(no, deltaX, deltaY) {
     const meioX = no.width / 2;
     const meioY = no.height / 2;
+    const distancia = Math.hypot(deltaX, deltaY);
+    if (distancia < 0.001) {
+        return centro(no);
+    }
+    if (ehNoCircular(no.type)) {
+        const escala = raioNoCircular(no) / distancia;
+        return { x: no.x + meioX + deltaX * escala, y: no.y + meioY + deltaY * escala };
+    }
+
     const escalaX = Math.abs(deltaX) < 0.001 ? Infinity : meioX / Math.abs(deltaX);
     const escalaY = Math.abs(deltaY) < 0.001 ? Infinity : meioY / Math.abs(deltaY);
     const escala = Math.min(escalaX, escalaY);
     return { x: no.x + meioX + deltaX * escala, y: no.y + meioY + deltaY * escala };
+}
+
+function raioNoCircular(no) {
+    return Math.min(no.width, no.height) / 2 - (no.type === "initial" ? 2 : 3);
 }
 
 function centro(no) {

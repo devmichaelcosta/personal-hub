@@ -242,7 +242,7 @@ function normalizarCelula(celula) {
         copia.usesDefaultColors = copia.type === "flow"
             ? copia.stroke === "#00d98b" || copia.stroke === "#687c73" || copia.stroke === "#000000"
             : copia.fill === "#102019" || copia.fill === "#00d98b" ||
-                (copia.type === "lane" && (copia.fill === "#173329" || copia.fill === "#18352a"));
+                (ehAgrupador(copia.type) && (copia.fill === "#173329" || copia.fill === "#18352a"));
     }
     return copia;
 }

@@ -66,3 +66,7 @@ export const TIPOS_DIAGRAMA = Object.freeze({
 export function ehAgrupador(tipoNo) {
     return tipoNo === "lane" || tipoNo === "group";
 }
+
+export function ehNoCircular(tipoNo) {
+    return tipoNo === "initial" || tipoNo === "final";
+}

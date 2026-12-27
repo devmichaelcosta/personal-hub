@@ -9,7 +9,7 @@ import { HistoricoDocumento } from "./historico.mjs";
 import { InteracoesCanvas } from "./interacoes-canvas.mjs";
 import { RenderizadorSvg, criarIconeNo } from "./renderizador-svg.mjs";
 import { CoordenadorSalvamento } from "./salvamento.mjs";
-import { TIPO_ARQUITETURA, TIPOS_DIAGRAMA, ehAgrupador } from "./tipos-diagrama.mjs";
+import { TIPO_ARQUITETURA, TIPOS_DIAGRAMA, ehAgrupador, ehNoCircular } from "./tipos-diagrama.mjs";
 import { normalizarDeltaScroll, ViewportDiagrama } from "./viewport.mjs";
 
 const root = document.getElementById("diagrama-editor");
@@ -167,14 +167,15 @@ function iniciarEditor(root) {
         controles.propriedades.hidden = !celula;
         if (celula) {
             controles.texto.value = celula.label ?? "";
-            controles.texto.disabled = celula.type === "initial" || celula.type === "final";
+            const circular = ehNoCircular(celula.type);
+            controles.texto.disabled = circular;
             const ehConexao = celula.type === "flow";
             controles.texto.placeholder = ehConexao ? `Ex.: ${definicao.exemploConexao}` : "Texto do elemento";
             controles.tamanho.hidden = ehConexao;
             controles.largura.value = celula.width ?? "";
             controles.altura.value = celula.height ?? "";
-            controles.campoPreenchimento.hidden =
-                ehConexao || celula.type === "initial" || celula.type === "final";
+            controles.altura.min = circular ? controles.largura.min : "24";
+            controles.campoPreenchimento.hidden = ehConexao || circular;
             controles.preenchimento.value = obterCorPreenchimento(celula);
             controles.borda.value = obterCorBorda(celula);
             controles.textoCor.value = obterCorTexto(celula);
@@ -220,7 +221,7 @@ function iniciarEditor(root) {
         modelo.adicionar(no);
         selecionarElemento(no.id);
         marcarAlteracao();
-        if (tipo !== "initial" && tipo !== "final") {
+        if (!ehNoCircular(tipo)) {
             controles.texto.focus();
             controles.texto.select();
         }
@@ -228,7 +229,7 @@ function iniciarEditor(root) {
 
     function atualizarTextoSelecionado() {
         const celula = obterSelecionado();
-        if (!celula || celula.type === "initial" || celula.type === "final") {
+        if (!celula || ehNoCircular(celula.type)) {
             return;
         }
         modelo.atualizar(celula.id, { label: controles.texto.value });
@@ -261,7 +262,13 @@ function iniciarEditor(root) {
             return;
         }
 
-        modelo.atualizar(celula.id, { [dimensao]: campo.valueAsNumber });
+        const valor = campo.valueAsNumber;
+        const alteracoes = ehNoCircular(celula.type) ? { width: valor, height: valor } : { [dimensao]: valor };
+        modelo.atualizar(celula.id, alteracoes);
+        if (ehNoCircular(celula.type)) {
+            controles.largura.value = valor;
+            controles.altura.value = valor;
+        }
         marcarAlteracao();
     }
 
