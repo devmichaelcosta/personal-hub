@@ -34,6 +34,9 @@ namespace PersonalHub.Infrastructure.Data
         public DbSet<ChatConversa> ChatConversas => Set<ChatConversa>();
         public DbSet<ChatMensagem> ChatMensagens => Set<ChatMensagem>();
         public DbSet<DiagramaAtividade> DiagramasAtividade => Set<DiagramaAtividade>();
+        public DbSet<CompraFutura> ComprasFuturas => Set<CompraFutura>();
+        public DbSet<CompraFuturaLink> ComprasFuturasLinks => Set<CompraFuturaLink>();
+        public DbSet<CompraFuturaObservacaoPreco> ComprasFuturasHistoricoPrecos => Set<CompraFuturaObservacaoPreco>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -176,6 +179,43 @@ namespace PersonalHub.Infrastructure.Data
                 .IsRequired();
             modelBuilder.Entity<DiagramaAtividade>()
                 .HasIndex(e => new { e.UsuarioId, e.AtualizadoEm });
+
+            modelBuilder.Entity<CompraFutura>()
+                .ToTable("ComprasFuturas")
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<CompraFutura>()
+                .Property(e => e.NomeProduto)
+                .HasMaxLength(200)
+                .IsRequired();
+            modelBuilder.Entity<CompraFutura>()
+                .Property(e => e.PrecoAlvo)
+                .HasPrecision(18, 2);
+            modelBuilder.Entity<CompraFutura>()
+                .HasIndex(e => new { e.UsuarioId, e.Status, e.CriadaEmUtc });
+
+            modelBuilder.Entity<CompraFuturaLink>()
+                .ToTable("ComprasFuturasLinks")
+                .HasOne(e => e.CompraFutura)
+                .WithMany(e => e.Links)
+                .HasForeignKey(e => e.CompraFuturaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<CompraFuturaLink>().Property(e => e.Url).HasMaxLength(2048).IsRequired();
+            modelBuilder.Entity<CompraFuturaLink>().Property(e => e.Loja).HasMaxLength(200).IsRequired();
+            modelBuilder.Entity<CompraFuturaLink>().Property(e => e.PrecoAtual).HasPrecision(18, 2);
+            modelBuilder.Entity<CompraFuturaLink>().Property(e => e.ErroUltimaVerificacao).HasMaxLength(500);
+            modelBuilder.Entity<CompraFuturaLink>().HasIndex(e => e.ProximaVerificacaoEmUtc);
+
+            modelBuilder.Entity<CompraFuturaObservacaoPreco>()
+                .ToTable("ComprasFuturasHistoricoPrecos")
+                .HasOne(e => e.CompraFuturaLink)
+                .WithMany(e => e.Historico)
+                .HasForeignKey(e => e.CompraFuturaLinkId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<CompraFuturaObservacaoPreco>().Property(e => e.Preco).HasPrecision(18, 2);
+            modelBuilder.Entity<CompraFuturaObservacaoPreco>().HasIndex(e => new { e.CompraFuturaLinkId, e.ObservadoEmUtc });
         }
     }
 }
