@@ -7,7 +7,7 @@ namespace PersonalHub.Web.Services.ComprasFuturas;
 
 public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
 {
-    private const int LimiteBytes = 1_000_000;
+    private const int LimiteBytes = 2_000_000;
     private const int LimiteRedirecionamentos = 5;
     private static readonly ConcurrentDictionary<string, LimiterHost> Limitadores = new(StringComparer.OrdinalIgnoreCase);
     private readonly HttpClient _httpClient;
@@ -16,17 +16,20 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
     public LeitorPrecoPagina(ExtratorPrecoHtml extrator)
     {
         _extrator = extrator;
-        SocketsHttpHandler handler = new()
+        _httpClient = new HttpClient(CriarHandler()) { Timeout = TimeSpan.FromSeconds(15) };
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalHubPriceMonitor/1.0 (+local price tracking)");
+        _httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/ld+json;q=0.9,*/*;q=0.5");
+    }
+
+    internal static SocketsHttpHandler CriarHandler() =>
+        new()
         {
             AllowAutoRedirect = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
             ConnectTimeout = TimeSpan.FromSeconds(8),
             PooledConnectionLifetime = TimeSpan.FromMinutes(3),
             ConnectCallback = ConectarEmEnderecoPublicoAsync
         };
-        _httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalHubPriceMonitor/1.0 (+local price tracking)");
-        _httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/ld+json;q=0.9,*/*;q=0.5");
-    }
 
     public async Task<ResultadoLeituraPreco> LerAsync(string url, CancellationToken cancellationToken)
     {

@@ -32,10 +32,10 @@ Leituras automáticas são agendadas no máximo uma vez por dia por link. A fila
 - Operações MVC filtram todos os registros pelo ID do usuário obtido do Identity.
 - O leitor aceita somente HTTP/HTTPS sem credenciais embutidas e portas padrão.
 - DNS é resolvido antes da conexão; endereços loopback, privados, locais, reservados e link-local são rejeitados tanto no destino inicial quanto nos redirecionamentos. A conexão usa o endereço público resolvido.
-- São limitados redirecionamentos (5), tempo de conexão (8 s), tempo total (15 s) e resposta (1 MB).
+- São limitados redirecionamentos (5), tempo de conexão (8 s), tempo total (15 s) e resposta descompactada (2 MB).
 - Saídas de páginas externas são tratadas como dados e codificadas pelo Razor.
 - O leitor não tenta contornar CAPTCHA, login, bloqueios ou políticas da loja.
 
 ## Validação
 
-Os testes unitários cobrem JSON-LD, metadados, elemento de preço, ausência de preço, bloqueio de destinos locais e validação do preço-alvo sob cultura `pt-BR` com o campo preenchido ou vazio. Testes de integração em bancos SQL descartáveis cobrem o fluxo de cadastro, verificação com histórico, edição, inclusão/remoção de links, estados e isolamento entre usuários. O banco local de desenvolvimento usa a migration `ComprasFuturas`; não é necessário armazenar segredos ou URLs de teste no repositório.
+Os testes unitários cobrem JSON-LD, metadados, elemento de preço, ausência de preço, bloqueio de destinos locais, descompactação de respostas HTTP gzip/deflate/brotli e validação do preço-alvo sob cultura `pt-BR` com o campo preenchido ou vazio. Testes de integração em bancos SQL descartáveis cobrem o fluxo de cadastro, verificação com histórico, edição, inclusão/remoção de links, estados e isolamento entre usuários. O banco local de desenvolvimento usa a migration `ComprasFuturas`; não é necessário armazenar segredos ou URLs de teste no repositório.

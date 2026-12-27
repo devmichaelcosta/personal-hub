@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using PersonalHub.Web.Services.ComprasFuturas;
@@ -8,6 +10,16 @@ namespace PersonalHub.Tests;
 public class ComprasFuturasExtratorPrecoTestes
 {
     private readonly ExtratorPrecoHtml _extrator = new();
+
+    [Fact]
+    public void Leitor_DeveDescompactarRespostasGzipDeflateEBrotli()
+    {
+        using SocketsHttpHandler handler = LeitorPrecoPagina.CriarHandler();
+
+        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.GZip));
+        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.Deflate));
+        Assert.True(handler.AutomaticDecompression.HasFlag(DecompressionMethods.Brotli));
+    }
 
     [Fact]
     public void Extrair_DeveLerOfertaJsonLdEDisponibilidade()
