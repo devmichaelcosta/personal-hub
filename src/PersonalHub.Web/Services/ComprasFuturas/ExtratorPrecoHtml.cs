@@ -11,6 +11,9 @@ public sealed class ExtratorPrecoHtml
         "<script\\b[^>]*type\\s*=\\s*['\"]application/ld\\+json['\"][^>]*>(.*?)</script\\s*>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex Tag = new("<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex ConteudoNaoExibido = new(
+        "<!--.*?(?:-->|\\z)|<(?<bloco>style|script)(?=[\\s>])[^>]*>.*?(?:</\\k<bloco>\\s*>|\\z)",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex PrecoEmElemento = new(
         "<(?<tag>span|div|p|strong)[^>]*(?:class|id)\\s*=\\s*['\"][^'\"]*(?:price|preco|valor)[^'\"]*['\"][^>]*>(?<conteudo>.*?)</\\k<tag>\\s*>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
@@ -55,7 +58,8 @@ public sealed class ExtratorPrecoHtml
                 return new(true, nome, precoMeta, null, null);
         }
 
-        foreach (Match match in PrecoEmElemento.Matches(html))
+        string htmlSemCodigo = ConteudoNaoExibido.Replace(html, " ");
+        foreach (Match match in PrecoEmElemento.Matches(htmlSemCodigo))
         {
             string identificador = match.Value[..Math.Min(match.Value.Length, 300)];
             if (Regex.IsMatch(identificador, "old|original|installment|parcel|from-price|de-price", RegexOptions.IgnoreCase))
