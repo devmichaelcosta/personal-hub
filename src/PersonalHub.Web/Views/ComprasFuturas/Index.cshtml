@@ -1,0 +1,330 @@
+@using System.Globalization
+@using PersonalHub.Domain.Enums
+@model PersonalHub.Web.Models.ViewModels.ComprasFuturasIndexViewModel
+@{
+    ViewData["Title"] = "Compras futuras";
+    ViewData["DesignSystemPilot"] = true;
+    var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<link rel="stylesheet" asp-append-version="true" href="~/css/compras-futuras.css" />
+
+<section class="dashboard-shell compras-shell">
+    <div class="dashboard-title compras-title">
+        <div>
+            <span class="section-kicker">Planejamento</span>
+            <h1>Compras futuras</h1>
+            <p>Compare ofertas e acompanhe preços dos produtos que deseja comprar.</p>
+        </div>
+        <a class="btn btn-accent dashboard-title-action" href="#cadastro-compra">
+            <i class="fa fa-plus" aria-hidden="true"></i>
+            <span>Adicionar compra</span>
+        </a>
+    </div>
+
+    @if (TempData["SucessoCompras"] is string sucesso)
+    {
+        <div class="compra-feedback compra-feedback-success" role="status"><i class="fa fa-check-circle" aria-hidden="true"></i> @sucesso</div>
+    }
+    @if (TempData["ErroCompras"] is string erro)
+    {
+        <div class="compra-feedback compra-feedback-error" role="alert"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> @erro</div>
+    }
+    @if (TempData["AvisoCompras"] is string aviso)
+    {
+        <div class="compra-feedback compra-feedback-warning" role="status"><i class="fa fa-info-circle" aria-hidden="true"></i> @aviso</div>
+    }
+
+    <div class="compras-summary" aria-label="Resumo das compras">
+        <article class="compra-summary-card">
+            <span class="summary-icon"><i class="fa fa-bookmark-o" aria-hidden="true"></i></span>
+            <div><span class="summary-label">Acompanhando</span><strong>@Model.TotalAcompanhando</strong></div>
+        </article>
+        <article class="compra-summary-card">
+            <span class="summary-icon summary-icon-cyan"><i class="fa fa-link" aria-hidden="true"></i></span>
+            <div><span class="summary-label">Ofertas monitoradas</span><strong>@Model.Compras.Where(item => item.Status == nameof(StatusCompraFutura.Acompanhando)).Sum(item => item.Links.Count)</strong></div>
+        </article>
+        <article class="compra-summary-card">
+            <span class="summary-icon summary-icon-warn"><i class="fa fa-bell-o" aria-hidden="true"></i></span>
+            <div><span class="summary-label">Preço-alvo atingido</span><strong>@Model.TotalPrecoAtingido</strong></div>
+        </article>
+    </div>
+
+    <div class="compras-layout">
+        <section class="compra-panel compra-form-panel" id="cadastro-compra" aria-labelledby="cadastro-titulo">
+            <div class="compra-panel-heading">
+                <div>
+                    <span class="section-kicker">Cadastro rápido</span>
+                    <h2 id="cadastro-titulo">O que você quer comprar?</h2>
+                </div>
+                <span class="step-pill"><i class="fa fa-bolt" aria-hidden="true"></i> cadastro rápido</span>
+            </div>
+
+            <form asp-controller="ComprasFuturas" asp-action="Cadastrar" method="post" id="form-compra-futura">
+                <div asp-validation-summary="ModelOnly" class="text-danger compra-validation"></div>
+                <label class="form-label" for="produto-link">Cole o link do produto</label>
+                <div class="link-entry">
+                    <span class="link-entry-icon" aria-hidden="true"><i class="fa fa-link"></i></span>
+                    <input class="form-control" id="produto-link" name="Links" type="url" maxlength="2048" placeholder="https://loja.com.br/produto..." required />
+                    <button class="btn btn-outline-accent" id="adicionar-link" type="button" aria-label="Adicionar link de outra loja">
+                        <i class="fa fa-plus" aria-hidden="true"></i><span>Outra loja</span>
+                    </button>
+                </div>
+                <p class="field-hint">Adicione links da mesma versão do produto para comparar preços.</p>
+                <div id="links-adicionais" class="links-adicionais" aria-live="polite"></div>
+
+                <div class="form-divider"><span>Detalhes para acompanhar</span></div>
+                <div class="compra-fields-grid">
+                    <div class="compra-field-wide">
+                        <label class="form-label" for="produto-nome">Nome do produto <span class="optional-label">opcional</span></label>
+                        <input class="form-control" id="produto-nome" name="NomeProduto" type="text" maxlength="200" placeholder="Ex.: Fone Bluetooth Sony WH-1000XM5" />
+                        <p class="field-hint">Sem nome, usaremos a loja até a primeira leitura de dados do produto.</p>
+                    </div>
+                    <div>
+                        <label class="form-label" for="preco-alvo">Preço-alvo <span class="optional-label">opcional</span></label>
+                        <div class="money-input"><span aria-hidden="true">R$</span><input class="form-control" id="preco-alvo" name="PrecoAlvo" type="text" inputmode="decimal" maxlength="15" placeholder="0,00" /></div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="prioridade">Prioridade</label>
+                        <select class="form-select" id="prioridade" name="Prioridade">
+                            <option value="@((int)PrioridadeCompraFutura.Normal)">Normal</option>
+                            <option value="@((int)PrioridadeCompraFutura.Alta)">Alta</option>
+                            <option value="@((int)PrioridadeCompraFutura.Baixa)">Baixa</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="scan-note">
+                    <span><i class="fa fa-refresh" aria-hidden="true"></i></span>
+                    <div><strong>Verificação automática diária</strong><small>Usamos dados públicos da página. Algumas lojas podem não expor o preço para leitura automática.</small></div>
+                </div>
+                <button class="btn btn-accent compra-submit" type="submit"><i class="fa fa-eye" aria-hidden="true"></i> Começar a acompanhar</button>
+            </form>
+        </section>
+
+        <aside class="compra-tip">
+            <span class="tip-icon"><i class="fa fa-lightbulb-o" aria-hidden="true"></i></span>
+            <div>
+                <strong>Sobre a verificação</strong>
+                <p>O preço é consultado uma vez ao dia. Links com CAPTCHA, login ou preço carregado apenas por scripts podem não ser identificados.</p>
+            </div>
+        </aside>
+    </div>
+
+    <section class="compras-list-section" aria-labelledby="lista-titulo">
+        <div class="compras-list-heading">
+            <div>
+                <span class="section-kicker">Sua lista</span>
+                <h2 id="lista-titulo">Produtos acompanhados <span class="list-count" id="list-count">@Model.Compras.Count</span></h2>
+            </div>
+            <div class="compras-list-tools">
+                <label class="sr-only" for="busca-compras">Buscar produtos</label>
+                <div class="compra-search"><i class="fa fa-search" aria-hidden="true"></i><input id="busca-compras" type="search" placeholder="Buscar produto..." /></div>
+                <select class="form-select compra-status-filter" id="filtro-status" aria-label="Filtrar por status">
+                    <option value="">Todos os status</option>
+                    <option value="@nameof(StatusCompraFutura.Acompanhando)">Acompanhando</option>
+                    <option value="@nameof(StatusCompraFutura.Comprada)">Compradas</option>
+                    <option value="@nameof(StatusCompraFutura.Cancelada)">Canceladas</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="compra-items" id="compra-items">
+            @foreach (var compra in Model.Compras)
+            {
+                <article class="compra-item compra-item-real" data-status="@compra.Status" data-search="@compra.NomeProduto.ToLowerInvariant()">
+                    <div class="product-thumb product-thumb-new"><i class="fa fa-tag" aria-hidden="true"></i></div>
+                    <div class="product-main">
+                        <div class="product-title-line">
+                            <h3>@compra.NomeProduto</h3>
+                            <span class="product-status @(compra.Status == nameof(StatusCompraFutura.Acompanhando) ? "" : "status-reached")">
+                                <i class="fa @(compra.Status == nameof(StatusCompraFutura.Acompanhando) ? "fa-circle-o" : "fa-check-circle")" aria-hidden="true"></i>
+                                @(compra.Status == nameof(StatusCompraFutura.Acompanhando) ? "Acompanhando" : compra.Status == nameof(StatusCompraFutura.Comprada) ? "Comprada" : "Cancelada")
+                            </span>
+                            <span class="priority-pill priority-@compra.Prioridade.ToLowerInvariant()">Prioridade @compra.Prioridade</span>
+                            @if (compra.PrecoAlvoAtingido)
+                            {
+                                <span class="product-status status-reached"><i class="fa fa-bell" aria-hidden="true"></i> Preço-alvo atingido</span>
+                            }
+                        </div>
+                        <p class="product-meta"><span><i class="fa fa-link" aria-hidden="true"></i> @compra.Links.Count @(compra.Links.Count == 1 ? "loja" : "lojas")</span></p>
+                        <div class="offer-list">
+                            @foreach (var link in compra.Links)
+                            {
+                                <div class="offer-row">
+                                    <div class="offer-store">
+                                        <a href="@link.Url" target="_blank" rel="noopener noreferrer" title="Abrir oferta em nova aba">
+                                            <i class="fa fa-external-link" aria-hidden="true"></i><span>@link.Loja</span>
+                                        </a>
+                                        @if (link.Disponivel.HasValue)
+                                        {
+                                            <span class="offer-availability @(link.Disponivel.Value ? "available" : "unavailable")">@(link.Disponivel.Value ? "Disponível" : "Indisponível")</span>
+                                        }
+                                    </div>
+                                    <div class="offer-price">
+                                        @if (link.PrecoAtual.HasValue)
+                                        {
+                                            <strong>@link.PrecoAtual.Value.ToString("C", ptBr)</strong>
+                                            <small>Último preço confirmado</small>
+                                        }
+                                        else
+                                        {
+                                            <strong class="price-unknown">Preço não identificado</strong>
+                                            <small>Aguardando leitura</small>
+                                        }
+                                    </div>
+                                    <div class="offer-checked">
+                                        @if (link.VerificadoEmUtc.HasValue)
+                                        {
+                                            <small>@(link.ErroUltimaVerificacao is null ? "Verificado" : "Última tentativa")</small>
+                                            <span>@link.VerificadoEmUtc.Value.ToLocalTime().ToString("dd/MM HH:mm", ptBr)</span>
+                                        }
+                                        else
+                                        {
+                                            <small>Aguardando primeira verificação</small>
+                                        }
+                                        @if (link.ErroUltimaVerificacao is not null)
+                                        {
+                                            <span class="offer-error" title="@link.ErroUltimaVerificacao"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> @link.ErroUltimaVerificacao</span>
+                                        }
+                                    </div>
+                                    <div class="offer-actions">
+                                        @if (compra.Status == nameof(StatusCompraFutura.Acompanhando))
+                                        {
+                                            <form asp-controller="ComprasFuturas" asp-action="Verificar" method="post">
+                                                <input type="hidden" name="compraId" value="@compra.Id" />
+                                                <input type="hidden" name="linkId" value="@link.Id" />
+                                                <button class="offer-action-button" type="submit" title="Verificar preço agora"><i class="fa fa-refresh" aria-hidden="true"></i><span>Verificar</span></button>
+                                            </form>
+                                        }
+                                        <form asp-controller="ComprasFuturas" asp-action="RemoverLink" method="post">
+                                            <input type="hidden" name="id" value="@compra.Id" />
+                                            <input type="hidden" name="linkId" value="@link.Id" />
+                                            <button class="offer-action-button offer-remove" type="submit" title="Remover link"><i class="fa fa-times" aria-hidden="true"></i><span>Remover</span></button>
+                                        </form>
+                                    </div>
+                                </div>
+                                @if (link.Historico.Count > 0)
+                                {
+                                    <details class="offer-history">
+                                        <summary>Histórico de preços (@link.Historico.Count)</summary>
+                                        <ul>
+                                            @foreach (var preco in link.Historico)
+                                            {
+                                                <li><time>@preco.ObservadoEmUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", ptBr)</time><strong>@preco.Preco.ToString("C", ptBr)</strong></li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+                            }
+                        </div>
+                        <div class="compra-card-tools">
+                            <details class="compra-expand">
+                                <summary>Editar produto / adicionar loja</summary>
+                                <div class="compra-edit-grid">
+                                    <form asp-controller="ComprasFuturas" asp-action="Editar" method="post" class="compra-edit-form">
+                                        <input type="hidden" name="id" value="@compra.Id" />
+                                        <label class="form-label" for="nome-@compra.Id">Nome do produto</label>
+                                        <input class="form-control" id="nome-@compra.Id" name="nomeProduto" value="@compra.NomeProduto" maxlength="200" required />
+                                        <label class="form-label" for="alvo-@compra.Id">Preço-alvo (R$)</label>
+                                        <input class="form-control" id="alvo-@compra.Id" name="precoAlvo" type="text" inputmode="decimal" value="@(compra.PrecoAlvo?.ToString("N2", ptBr))" />
+                                        <label class="form-label" for="prioridade-@compra.Id">Prioridade</label>
+                                        <select class="form-select" id="prioridade-@compra.Id" name="prioridade">
+                                            <option value="@((int)PrioridadeCompraFutura.Baixa)" selected="@(compra.Prioridade == nameof(PrioridadeCompraFutura.Baixa))">Baixa</option>
+                                            <option value="@((int)PrioridadeCompraFutura.Normal)" selected="@(compra.Prioridade == nameof(PrioridadeCompraFutura.Normal))">Normal</option>
+                                            <option value="@((int)PrioridadeCompraFutura.Alta)" selected="@(compra.Prioridade == nameof(PrioridadeCompraFutura.Alta))">Alta</option>
+                                        </select>
+                                        <button class="btn btn-accent" type="submit">Salvar alterações</button>
+                                    </form>
+                                    @if (compra.Status == nameof(StatusCompraFutura.Acompanhando))
+                                    {
+                                        <form asp-controller="ComprasFuturas" asp-action="AdicionarLink" method="post" class="compra-add-link-form">
+                                            <input type="hidden" name="id" value="@compra.Id" />
+                                            <label class="form-label" for="novo-link-@compra.Id">Link de outra loja</label>
+                                            <div class="link-entry">
+                                                <span class="link-entry-icon" aria-hidden="true"><i class="fa fa-link"></i></span>
+                                                <input class="form-control" id="novo-link-@compra.Id" name="url" type="url" maxlength="2048" placeholder="https://..." required />
+                                                <button class="btn btn-outline-accent" type="submit"><i class="fa fa-plus" aria-hidden="true"></i><span>Adicionar</span></button>
+                                            </div>
+                                        </form>
+                                    }
+                                </div>
+                            </details>
+                            <form asp-controller="ComprasFuturas" asp-action="Status" method="post" class="compra-status-form">
+                                <input type="hidden" name="id" value="@compra.Id" />
+                                @if (compra.Status == nameof(StatusCompraFutura.Acompanhando))
+                                {
+                                    <button class="compra-status-action" name="status" value="@((int)StatusCompraFutura.Comprada)" type="submit"><i class="fa fa-check" aria-hidden="true"></i> Marcar comprada</button>
+                                    <button class="compra-status-action" name="status" value="@((int)StatusCompraFutura.Cancelada)" type="submit"><i class="fa fa-ban" aria-hidden="true"></i> Cancelar</button>
+                                }
+                                else
+                                {
+                                    <button class="compra-status-action" name="status" value="@((int)StatusCompraFutura.Acompanhando)" type="submit"><i class="fa fa-refresh" aria-hidden="true"></i> Voltar a acompanhar</button>
+                                }
+                            </form>
+                        </div>
+                    </div>
+                    <span class="item-more" aria-hidden="true"><i class="fa fa-ellipsis-v"></i></span>
+                </article>
+            }
+        </div>
+        <p class="compra-empty" id="compra-empty" hidden>Nenhuma compra futura cadastrada ainda.</p>
+        <p class="compra-empty" id="compra-filter-empty" hidden>Nenhum produto corresponde aos filtros.</p>
+    </section>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            const addLinkButton = document.getElementById("adicionar-link");
+            const linksContainer = document.getElementById("links-adicionais");
+            const search = document.getElementById("busca-compras");
+            const statusFilter = document.getElementById("filtro-status");
+            const cards = Array.from(document.querySelectorAll(".compra-item-real"));
+            const noItems = document.getElementById("compra-empty");
+            const noMatches = document.getElementById("compra-filter-empty");
+            const updateVisibility = function () {
+                const term = (search.value || "").trim().toLocaleLowerCase("pt-BR");
+                let visible = 0;
+                cards.forEach(function (card) {
+                    const matchesText = !term || card.textContent.toLocaleLowerCase("pt-BR").includes(term);
+                    const matchesStatus = !statusFilter.value || card.dataset.status === statusFilter.value;
+                    card.hidden = !(matchesText && matchesStatus);
+                    if (!card.hidden) visible++;
+                });
+                noItems.hidden = cards.length !== 0;
+                noMatches.hidden = cards.length === 0 || visible !== 0;
+            };
+            if (addLinkButton) {
+                addLinkButton.addEventListener("click", function () {
+                    const row = document.createElement("div");
+                    row.className = "link-entry extra-link-entry";
+                    const icon = document.createElement("span");
+                    icon.className = "link-entry-icon";
+                    icon.setAttribute("aria-hidden", "true");
+                    icon.innerHTML = '<i class="fa fa-link"></i>';
+                    const input = document.createElement("input");
+                    input.className = "form-control";
+                    input.name = "Links";
+                    input.type = "url";
+                    input.maxLength = 2048;
+                    input.placeholder = "https://outra-loja.com/produto...";
+                    input.setAttribute("aria-label", "Link de outra loja");
+                    input.required = true;
+                    const remove = document.createElement("button");
+                    remove.className = "remove-link";
+                    remove.type = "button";
+                    remove.setAttribute("aria-label", "Remover link adicional");
+                    remove.innerHTML = '<i class="fa fa-times" aria-hidden="true"></i>';
+                    remove.addEventListener("click", function () { row.remove(); });
+                    row.append(icon, input, remove);
+                    linksContainer.appendChild(row);
+                    input.focus();
+                });
+            }
+            search.addEventListener("input", updateVisibility);
+            statusFilter.addEventListener("change", updateVisibility);
+            updateVisibility();
+        })();
+    </script>
+}
