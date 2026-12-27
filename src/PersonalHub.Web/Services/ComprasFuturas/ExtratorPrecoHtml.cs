@@ -11,8 +11,10 @@ public sealed class ExtratorPrecoHtml
         "<script\\b[^>]*type\\s*=\\s*['\"]application/ld\\+json['\"][^>]*>(.*?)</script\\s*>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex Tag = new("<[^>]+>", RegexOptions.Compiled);
-    private static readonly Regex ConteudoNaoExibido = new(
-        "<!--.*?(?:-->|\\z)|<(?<bloco>style|script)(?=[\\s>])[^>]*>.*?(?:</\\k<bloco>\\s*>|\\z)",
+    private static readonly Regex TagsCodigoEComentarios = new(
+        """
+        <!--.*?(?:-->|\z)|<(?<bloco>style|script)(?=[\s>])(?:[^"'<>]|"[^"]*"|'[^']*')*>.*?(?:</\k<bloco>\s*>|\z)|(?<tag></?[a-z](?:[^"'<>]|"[^"]*"|'[^']*')*>)
+        """,
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex PrecoEmElemento = new(
         "<(?<tag>span|div|p|strong)[^>]*(?:class|id)\\s*=\\s*['\"][^'\"]*(?:price|preco|valor)[^'\"]*['\"][^>]*>(?<conteudo>.*?)</\\k<tag>\\s*>",
@@ -58,7 +60,8 @@ public sealed class ExtratorPrecoHtml
                 return new(true, nome, precoMeta, null, null);
         }
 
-        string htmlSemCodigo = ConteudoNaoExibido.Replace(html, " ");
+        string htmlSemCodigo = TagsCodigoEComentarios.Replace(html,
+            match => match.Groups["tag"].Success ? match.Value : " ");
         foreach (Match match in PrecoEmElemento.Matches(htmlSemCodigo))
         {
             string identificador = match.Value[..Math.Min(match.Value.Length, 300)];
