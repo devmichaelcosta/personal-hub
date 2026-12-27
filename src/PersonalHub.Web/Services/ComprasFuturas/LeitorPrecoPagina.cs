@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -7,7 +8,7 @@ namespace PersonalHub.Web.Services.ComprasFuturas;
 
 public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
 {
-    private const int LimiteBytes = 1_000_000;
+    private const int LimiteBytesDescompactados = 2_000_000;
     private const int LimiteRedirecionamentos = 5;
     private static readonly ConcurrentDictionary<string, LimiterHost> Limitadores = new(StringComparer.OrdinalIgnoreCase);
     private readonly HttpClient _httpClient;
@@ -16,17 +17,20 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
     public LeitorPrecoPagina(ExtratorPrecoHtml extrator)
     {
         _extrator = extrator;
-        SocketsHttpHandler handler = new()
+        _httpClient = new HttpClient(CriarHandler()) { Timeout = TimeSpan.FromSeconds(15) };
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalHubPriceMonitor/1.0 (+local price tracking)");
+        _httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/ld+json;q=0.9,*/*;q=0.5");
+        _httpClient.DefaultRequestHeaders.AcceptEncoding.ParseAdd("gzip, deflate, br");
+    }
+
+    private static SocketsHttpHandler CriarHandler() =>
+        new()
         {
             AllowAutoRedirect = false,
             ConnectTimeout = TimeSpan.FromSeconds(8),
             PooledConnectionLifetime = TimeSpan.FromMinutes(3),
             ConnectCallback = ConectarEmEnderecoPublicoAsync
         };
-        _httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalHubPriceMonitor/1.0 (+local price tracking)");
-        _httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/ld+json;q=0.9,*/*;q=0.5");
-    }
 
     public async Task<ResultadoLeituraPreco> LerAsync(string url, CancellationToken cancellationToken)
     {
@@ -54,26 +58,7 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
                     continue;
                 }
 
-                if (!response.IsSuccessStatusCode)
-                    return Falha($"A loja respondeu com HTTP {(int)response.StatusCode}.");
-                if (response.Content.Headers.ContentLength > LimiteBytes)
-                    return Falha("A página excede o limite de tamanho permitido.");
-
-                await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                using MemoryStream conteudo = new();
-                byte[] buffer = new byte[8192];
-                int total = 0;
-                int lidos;
-                while ((lidos = await stream.ReadAsync(buffer, cancellationToken)) > 0)
-                {
-                    total += lidos;
-                    if (total > LimiteBytes)
-                        return Falha("A página excede o limite de tamanho permitido.");
-                    await conteudo.WriteAsync(buffer.AsMemory(0, lidos), cancellationToken);
-                }
-
-                string html = Encoding.UTF8.GetString(conteudo.ToArray());
-                return _extrator.Extrair(html);
+                return await LerRespostaAsync(response, _extrator, cancellationToken);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -91,9 +76,58 @@ public sealed class LeitorPrecoPagina : ILeitorPrecoPagina, IDisposable
             {
                 return Falha("A página retornou um redirecionamento inválido.");
             }
+            catch (InvalidDataException)
+            {
+                return Falha("A loja retornou conteúdo comprimido inválido ou não suportado.");
+            }
         }
 
         return Falha("Não foi possível verificar a oferta.");
+    }
+
+    internal static async Task<ResultadoLeituraPreco> LerRespostaAsync(
+        HttpResponseMessage response,
+        ExtratorPrecoHtml extrator,
+        CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode)
+            return Falha($"A loja respondeu com HTTP {(int)response.StatusCode}.");
+
+        await using Stream streamOriginal = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using Stream stream = DescompactarConteudo(streamOriginal, response.Content.Headers.ContentEncoding);
+        using MemoryStream conteudo = new();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int lidos;
+        while ((lidos = await stream.ReadAsync(
+            buffer.AsMemory(0, Math.Min(buffer.Length, LimiteBytesDescompactados - total + 1)),
+            cancellationToken)) > 0)
+        {
+            total += lidos;
+            if (total > LimiteBytesDescompactados)
+                return Falha("A página excede o limite de tamanho permitido.");
+            await conteudo.WriteAsync(buffer.AsMemory(0, lidos), cancellationToken);
+        }
+
+        return extrator.Extrair(Encoding.UTF8.GetString(conteudo.ToArray()));
+    }
+
+    private static Stream DescompactarConteudo(Stream stream, IEnumerable<string> codificacoes)
+    {
+        Stream resultado = stream;
+        foreach (string codificacao in codificacoes.Reverse())
+        {
+            resultado = codificacao.ToLowerInvariant() switch
+            {
+                "gzip" => new GZipStream(resultado, CompressionMode.Decompress),
+                "deflate" => new ZLibStream(resultado, CompressionMode.Decompress),
+                "br" => new BrotliStream(resultado, CompressionMode.Decompress),
+                "identity" => resultado,
+                _ => throw new InvalidDataException($"Codificação de conteúdo não suportada: {codificacao}.")
+            };
+        }
+
+        return resultado;
     }
 
     private static async Task AguardarIntervaloHostAsync(string host, CancellationToken cancellationToken)
